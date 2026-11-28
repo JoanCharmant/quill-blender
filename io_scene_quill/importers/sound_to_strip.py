@@ -4,9 +4,7 @@ import bpy
 def convert(layer, path, scn, channel):
     """Convert a Quill Sound layer to Blender sound strips."""
 
-    scn = bpy.context.scene
-    if scn.frame_start == 1:
-        scn.frame_start = 0
+    sound_strips = []
 
     ticks_per_second = 12600
     ticks_per_frame = int(ticks_per_second / scn.render.fps)
@@ -65,3 +63,9 @@ def convert(layer, path, scn, channel):
         sound_strip.frame_offset_start = frame_offset_start
         if time_end is not None:
             sound_strip.frame_final_end = frame_end
+
+        sound_strips.append(sound_strip)
+
+    return sound_strips
+
+

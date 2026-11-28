@@ -229,6 +229,7 @@ class QuillImporter:
 
             # We don't actually set the sound on the speaker data.
             # Everything is handled through the sound strip in the Video Sequence Editor.
+            # The speaker object is just a visual representation in 3D space.
             #sound = bpy.data.sounds.load(filepath, check_existing=False)
             #obj.data.sound = sound
 
@@ -254,7 +255,11 @@ class QuillImporter:
             else:
                 self.next_empty_channel += 1
 
-            sound_to_strip.convert(layer, file_path, sequencer_scene, self.next_empty_channel)
+            sound_strips = sound_to_strip.convert(layer, file_path, sequencer_scene, self.next_empty_channel)
+            targets = [
+                (sound_strip, "volume", -1, sequencer_scene) for sound_strip in sound_strips
+            ]
+            opacity.setup(layer, targets)
 
         elif layer.type == "Model":
 
