@@ -1,7 +1,7 @@
 import bpy
 import math
 import mathutils
-from .animation import animate
+from .drawing_animation import animate
 from .lipsync import apply_lipsync
 from ..model.paint import BrushType
 from ..utils.keymesh import keymesh_init, keymesh_import

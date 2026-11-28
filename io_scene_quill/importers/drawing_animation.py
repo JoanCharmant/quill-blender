@@ -1,4 +1,5 @@
 import bpy
+import logging
 from . import timeline
 from ..utils.keymesh import keymesh_keyframe, keymesh_get_blank
 
@@ -25,10 +26,12 @@ def animate(drawing_to_obj, layer, use_keymesh, parent_obj):
     scn = bpy.context.scene
     import_start, import_end = timeline.get_import_frame_range(scn)
 
-    # Force frame rate to match Quill scene.
-    # Normally all layers should have the same framerate.
+    # The scene frame rate should have been set already.
     if layer.implementation.framerate != scn.render.fps:
-        scn.render.fps = int(layer.implementation.framerate)
+        logging.warning(
+            "Quill layer %s has framerate %d, but Blender scene has framerate %d. "
+            "This may result in incorrect animation timing.",
+            layer.name, layer.implementation.framerate, scn.render.fps)
 
     # Start by hiding all drawings from the very beginning.
     # We revisit this at the end to remove that keyframe if not really necessary
@@ -190,7 +193,6 @@ def animate(drawing_to_obj, layer, use_keymesh, parent_obj):
 
 
 def get_local_time(stack, global_time, ticks_per_frame):
-
     """
     Compute the local time relatively to the fundamental base frame sequence,
     taking into account clips, offsets, and looping at each level of the scene graph.
@@ -214,7 +216,6 @@ def get_local_time(stack, global_time, ticks_per_frame):
     for i in range(len(stack) - 1, -1, -1):
 
         layer = stack[i]
-
 
         # Find the key at or before the current time.
         kkvv = layer.animation.keys.visibility

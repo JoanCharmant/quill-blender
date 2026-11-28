@@ -2,7 +2,7 @@ import bpy
 import logging
 import mathutils
 from math import floor
-from .animation import get_local_time
+from .drawing_animation import get_local_time
 from . import timeline, transforms
 from ..utils import fcurves
 from ..model.interpolation import ease
