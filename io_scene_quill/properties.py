@@ -84,6 +84,14 @@ class OBJECT_PG_quill(bpy.types.PropertyGroup):
         default=True,
     )
 
+    gp_fill_outline_width: FloatProperty(
+        name="Fill Outline Width",
+        description="Width of the outline for fills.",
+        default=0.1,
+        min=0.001,
+        subtype='DISTANCE',
+    )
+
 
 class DATA_PG_quill(bpy.types.PropertyGroup):
 
@@ -165,6 +173,7 @@ class QUILL_PT_gpencil(bpy.types.Panel):
         layout.prop(settings, "gp_stroke_orientation")
         layout.prop(settings, "gp_orientation_mesh")
         layout.prop(settings, "gp_match_round_caps")
+        layout.prop(settings, "gp_fill_outline_width")
         
 
 classes = (

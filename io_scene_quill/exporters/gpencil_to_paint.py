@@ -209,25 +209,20 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, props, g
                 show_stroke = material.show_stroke 
                 show_fill = material.show_fill
 
-            # Bypass if neither are enabled.
-            if not show_stroke and not show_fill:
+            stroke = None
+            if show_stroke:
+                stroke = make_stroke(gp_stroke, material, thickness_scale, thickness_offset, False, props, layer_sampler)
+            elif show_fill:
+                stroke = make_stroke(gp_stroke, material, thickness_scale, thickness_offset, True, props, layer_sampler)
+            else:
                 continue
 
-            if show_stroke:
-                # This can be represented by a normal Quill stroke.
-                stroke = make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, props, layer_sampler)
-                if stroke is None:
-                    continue
-                drawing.data.strokes.append(stroke)
-                drawing.bounding_box = quill_utils.bbox_add(drawing.bounding_box, stroke.bounding_box)
+            if stroke is None:
+                continue
+            
+            drawing.data.strokes.append(stroke)
+            drawing.bounding_box = quill_utils.bbox_add(drawing.bounding_box, stroke.bounding_box)
 
-            if show_fill:
-                # This requires special handling.
-                stroke = make_fill_stroke(gp_stroke, material)
-                if stroke is None:
-                    continue
-                drawing.data.strokes.append(stroke)
-                drawing.bounding_box = quill_utils.bbox_add(drawing.bounding_box, stroke.bounding_box)
 
     # Animation frame list.
     if len(gpencil_layer.frames) == 1:
@@ -268,7 +263,7 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, props, g
     return paint_layer
 
 
-def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, props, surface_sampler):
+def make_stroke(gp_stroke, material, thickness_scale, thickness_offset, fill_outline, props, surface_sampler):
 
     gpv3 = bpy.app.version >= (4, 3, 0)
 
@@ -280,13 +275,16 @@ def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, p
 
     disable_rotational_opacity = True
 
-    # Default to Cylinder brush.
+    # Brush selection.
     brush_type = paint.BrushType.CYLINDER
     if props.gp_brush_type == "ELLIPSE":
         brush_type = paint.BrushType.ELLIPSE
     elif props.gp_brush_type == "CUBE":
         brush_type = paint.BrushType.CUBE
     elif props.gp_brush_type == "RIBBON":
+        brush_type = paint.BrushType.RIBBON
+
+    if fill_outline:
         brush_type = paint.BrushType.RIBBON
 
     # Ignore cap modes (ROUND, FLAT).
@@ -339,14 +337,13 @@ def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, p
         
         tangent = compute_tangent(gp_stroke, i, p)
 
-        # Mix between the vertex color and the base color.
-        alpha = gp_point.vertex_color[3]
-        beta = 1.0 - alpha
-        color = (
-            gp_point.vertex_color[0] * alpha + base_color[0] * beta,
-            gp_point.vertex_color[1] * alpha + base_color[1] * beta,
-            gp_point.vertex_color[2] * alpha + base_color[2] * beta)
-        opacity = gp_point.opacity if gpv3 else gp_point.strength
+        # Color and opacity
+        if fill_outline:
+            color = get_color(gp_stroke.fill_color, base_color)
+            opacity = gp_stroke.fill_opacity
+        else:
+            color = get_color(gp_point.vertex_color, base_color)
+            opacity = gp_point.opacity if gpv3 else gp_point.strength
 
         # Thickness
         if gpv3:
@@ -363,24 +360,31 @@ def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, p
             width = (gp_point.pressure / 2.0) * thickness_factor
 
         width = max(width, 0.00001)
+        if fill_outline:
+            width = props.gp_fill_outline_width
 
         vertex = paint.Vertex(p, normal, tangent, color, opacity, width)
         vertices.append(vertex)
         bbox = quill_utils.bbox_add_point(bbox, p)
 
-    # Add an extra vertex at the start if the stroke is marked "cyclic" (rectangle and circle tools)
-    if (gpv3 and gp_stroke.cyclic) or (not gpv3 and gp_stroke.use_cyclic):
-        vertex = paint.Vertex(vertices[0].position, vertices[0].normal, vertices[0].tangent, vertices[0].color, vertices[0].opacity, vertices[0].width)
-        vertices.append(vertex)
+    # Add an extra vertex at the start if the stroke is cyclic.
+    # True for rectangle and circle tools and fills.
+    is_cyclic = (gp_stroke.cyclic if gpv3 else gp_stroke.use_cyclic)
+    if is_cyclic:
+        if (vertices[-1].position - vertices[0].position).length_squared > 1e-12:
+            first = vertices[0]
+            vertex = paint.Vertex(first.position.copy(), first.normal.copy(), first.tangent.copy(), first.color, first.opacity, first.width)
+            vertices.append(vertex)
 
     # Add extra vertices for caps if needed.
     # Heuristic:
-    # - if the stroke already has a zero width extremities we don't do anything (assume it was imported from Quill).
-    # - if the stroke was created with FLAT caps in Blender, we add end vertices with zero width.
-    # - if the user disabled round caps in export settings, we also just add zero width extremities.
-    # - otherwise it's round caps and we add a bunch of vertices to rebuild them.
+    # - only add caps to open, normal strokes.
+    # - if the stroke already has a zero width endings assume it was imported from Quill, don't add caps.
+    # - if the stroke was created with FLAT caps in Blender, add one end vertices with zero width.
+    # - if the user disabled round caps in export settings, also just add zero width endings.
+    # - otherwise, for round caps, add a few vertices to rebuild them.
     # This is independent of the export brush type.
-    if vertices[0].width > 0:
+    if (not is_cyclic and not fill_outline and vertices[0].width > 0):
         caps_type = "FLAT"
         has_round_caps = (gpv3 and gp_stroke.start_cap == 0) or (not gpv3 and gp_stroke.start_cap_mode == 'ROUND')
         if has_round_caps and props.gp_match_round_caps:
@@ -408,6 +412,7 @@ def get_planar_normal(gp_stroke, gpv3, point_count):
     # This assumes all the points are on the same plane (we don't fit a plane).
     # If the user has drawn a stroke in 3D space, or imported from Quill, they should not 
     # use that export option.
+    planar_normal = mathutils.Vector((0, 1, 0))
     eps = 0.000001
     start = gp_stroke.points[0].position if gpv3 else gp_stroke.points[0].co
     end = gp_stroke.points[-1].position if gpv3 else gp_stroke.points[-1].co
@@ -443,6 +448,8 @@ def get_planar_normal(gp_stroke, gpv3, point_count):
     elif point_count == 1:
         # Single point, no orientation, fallback to up.
         planar_normal = mathutils.Vector((0, 1, 0))
+
+    return planar_normal
 
 
 def get_arbitrary_normal(v):
@@ -510,6 +517,15 @@ def compute_tangent(gp_stroke, i, p):
     first = transforms.swizzle_yup_location(first_location)
     yaxis = (last - first + mathutils.Vector((0.000001, 0.000002, 0.000003))).normalized()
     return yaxis
+
+
+def get_color(input_color, base_color):
+    alpha = input_color[3]
+    beta = 1.0 - alpha
+    return (
+        input_color[0] * alpha + base_color[0] * beta,
+        input_color[1] * alpha + base_color[1] * beta,
+        input_color[2] * alpha + base_color[2] * beta)
 
 
 def add_caps(vertices, caps_type, bbox):
@@ -605,7 +621,3 @@ def add_caps(vertices, caps_type, bbox):
         for i in range(len(extra_vertices)):
             bbox = quill_utils.bbox_add_point(bbox, extra_vertices[i].position)
             vertices.insert(len(vertices) - 1, extra_vertices[i])
-
-
-def make_fill_stroke(gp_stroke, material):
-    return None
