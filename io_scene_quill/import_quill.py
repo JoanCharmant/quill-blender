@@ -188,7 +188,8 @@ class QuillImporter:
             self.setup_obj(obj, layer, parent_obj, layer_path)
             self.setup_animation(obj, layer, offset, False)
 
-            # FIXME FOV isn't an exact match between Quill and Blender.
+            data.type = 'PERSP'
+            data.sensor_fit = 'VERTICAL'
             data.lens_unit = 'FOV'
             data.angle = radians(layer.implementation.fov)
 
