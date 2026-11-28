@@ -172,8 +172,14 @@ class Quill:
         move_layer = from_str(obj.get("MoveLayer"))
         paint_layer = from_str(obj.get("PaintLayer"))
         rulers = Rulers.from_dict(obj.get("Rulers"))
-        tool = Tool.from_dict(obj.get("Tool"))
         tool_name = from_str(obj.get("ToolName"))
+
+        if (tool_name == "Paint"):
+            tool = Tool.from_dict(obj.get("Tool"))
+        else:
+            # We don't support the other tools yet, so just use the default tool for now.
+            tool = Tool.from_default()
+        
         return Quill(camera_layer, color_palette, detail_render, direct_manipulation, move_layer, paint_layer, rulers, tool, tool_name)
 
     def to_dict(self):

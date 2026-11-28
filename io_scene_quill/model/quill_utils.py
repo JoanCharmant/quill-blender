@@ -230,8 +230,6 @@ def write_qbin_data(layer, qbin):
         offset = hex(qbin.tell())[2:].upper().zfill(8)
         layer.implementation.data_file_offset = offset
         picture.write_picture_data(layer.implementation.data, qbin)
-        
-    
 
 
 def write_json(json_obj, folder_path, file_name):
@@ -295,6 +293,26 @@ def import_scene(path, layer_types, only_visible=False, only_non_empty=False):
         scene.lipsync_data = lipsync.read_lipsync_data(lipsync_path)
 
     return scene
+
+
+def import_state(path):
+    """Load a Quill state file."""
+    state_path = os.path.join(path, "State.json")
+
+    if not os.path.exists(state_path):
+        raise FileNotFoundError(f"File not found.")
+
+    quill_state = None
+    try:
+        with open(state_path) as f:
+            d = json.load(f)
+            quill_state = state.QuillState.from_dict(d)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"Failed to load JSON: {e}")
+    except:
+        raise ValueError(f"Failed to load Quill state: {state_path}")
+
+    return quill_state
 
 
 def export_scene(folder_path, scene, state):

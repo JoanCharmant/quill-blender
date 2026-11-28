@@ -60,6 +60,14 @@ class QuillImporter:
         # Configure 3D viewport solid shading to match Quill.
         self.configure_viewport_shading(quill_scene)
 
+        # Import the color palette and make it active for Grease Pencil.
+        if self.config["import_palette"]:
+            quill_state = quill_utils.import_state(self.path)
+            if quill_state is not None:
+                palette = self.create_quill_palette(quill_state.quill.color_palette)
+                bpy.context.scene.tool_settings.gpencil_paint.palette = palette
+
+
     def import_layer(self, layer, offset, parent_layer=None, parent_obj=None, layer_path=""):
 
         logging.info("Importing Quill layer: %s (%s).", layer.name, layer.type)
@@ -413,6 +421,24 @@ class QuillImporter:
 
         # View transform to standard.
         bpy.context.scene.view_settings.view_transform = 'Standard'
+
+    def create_quill_palette(self, color_palette):
+        """Create a Blender palette from the Quill palette."""
+        if (color_palette is None or 
+            len(color_palette) == 0 or 
+            len(color_palette) % 3 != 0):
+            logging.warning("Invalid Quill color palette, skipping.")
+            return
+
+        palette_name = "Quill Palette"
+        palette = bpy.data.palettes.new(palette_name)
+
+        for i in range(0, len(color_palette), 3):
+            color = palette.colors.new()
+            color.color = color_palette[i:i+3]
+
+        return palette
+
 
     def import_model_layer_fallback(self, layer, offset, parent_obj, layer_path):
 

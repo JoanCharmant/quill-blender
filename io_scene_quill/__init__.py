@@ -36,6 +36,12 @@ class ImportQuill(bpy.types.Operator, ImportHelper):
         default=True,
     )
 
+    import_palette: BoolProperty(
+            name="Import Palette",
+            description="Import the color palette from the Quill scene",
+            default=True,
+        )
+
     layer_types: EnumProperty(
         name="Layer Types",
         options={'ENUM_FLAG'},
@@ -123,6 +129,7 @@ class QUILL_PT_import_general(bpy.types.Panel):
         operator = sfile.active_operator
 
         layout.prop(operator, "configure_shading")
+        layout.prop(operator, "import_palette")
 
 
 class QUILL_PT_import_include(bpy.types.Panel):
