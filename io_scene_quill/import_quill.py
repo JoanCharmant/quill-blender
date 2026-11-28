@@ -16,7 +16,6 @@ class QuillImporter:
 
         self.material = None
         self.next_empty_channel = -1
-        self.lipsync_data = None
 
     def __enter__(self):
         return self
@@ -29,11 +28,6 @@ class QuillImporter:
         # Import the Quill scene to memory, including scene graph and drawing data.
         quill_scene = quill_utils.import_scene(self.path, self.config["layer_types"], self.config["only_visible"], self.config["only_non_empty"])
 
-        # Copy lipsync data.
-        if quill_scene.lipsync_data is not None and len(quill_scene.lipsync_data) > 0:
-            logging.info("Found lipsync data for %d layers.", len(quill_scene.lipsync_data))
-            self.lipsync_data = quill_scene.lipsync_data
-        
         # Deselect everything.
         for obj in bpy.context.view_layer.objects:
             obj.select_set(False)
@@ -131,7 +125,7 @@ class QuillImporter:
                 self.setup_animation(obj, layer, offset)
 
                 # Import the drawings and animate them.
-                paint_to_mesh.convert(self.config, obj, layer, self.material, use_keymesh, self.lipsync_data)
+                paint_to_mesh.convert(self.config, obj, layer, self.material, use_keymesh)
 
                 # The Keymesh object owns the alpha, otherwise each drawing does.
                 targets = [obj] if use_keymesh else list(obj.children)

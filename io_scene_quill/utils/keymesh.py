@@ -1,6 +1,6 @@
 import bpy
 import random
-from .fcurves import get_fcurve
+from .fcurves import get_fcurve, ensure_channelbag
 
 
 # Helper functions for Keymesh objects.
@@ -153,5 +153,10 @@ def keymesh_delete_all_keyframes(obj):
     data_path = 'keymesh["Keymesh Data"]'
     fcurve = get_fcurve(obj, data_path)
     if fcurve:
-        obj.animation_data.action.fcurves.remove(fcurve)
+        if bpy.app.version >= (5, 0, 0):
+            channelbag = ensure_channelbag(obj)
+            if channelbag:
+                channelbag.fcurves.remove(fcurve)
+        else:
+            obj.animation_data.action.fcurves.remove(fcurve)
 

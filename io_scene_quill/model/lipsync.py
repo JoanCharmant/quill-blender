@@ -1,22 +1,4 @@
 
-import os
-
-
-def read_lipsync_data(path):
-    """Read lipsync data from the given path."""
-    # Expected structure: 
-    # Lipsync/<layer name>.dat.
-    # Each .dat file is for a specific layer and contains Moho format lipsync data.
-    data = {}
-    for filename in os.listdir(path):
-        if filename.endswith(".dat"):
-            layer_name = os.path.splitext(filename)[0]
-            with open(os.path.join(path, filename), "r") as f:
-                data[layer_name] = read_moho_lipsync_data(f)
-                
-    return data
-
-
 def read_moho_lipsync_data(f):
     """Read Moho format lipsync data from the given file object."""
     # Each line is in the format: <frame> <mouth shape>.

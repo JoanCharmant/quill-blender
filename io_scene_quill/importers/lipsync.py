@@ -2,11 +2,9 @@ import bpy
 from ..utils.keymesh import keymesh_keyframe, keymesh_get_blank, keymesh_delete_all_keyframes
 
 
-def apply_lipsync(drawing_to_obj, layer, parent_obj, lipsync_data):
+def apply_lipsync(parent_obj, lipsync_data):
     """Animate one keymesh object according to lipsync data.
     
-    :param drawing_to_obj: maps the index of the drawing in Quill to the corresponding Blender object.
-    :param layer: the Quill paint layer.
     :param parent_obj: the Blender object representing the paint layer.
     :param lipsync_data: the lipsync data for this specific layer.
     """

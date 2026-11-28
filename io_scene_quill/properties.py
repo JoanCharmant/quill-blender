@@ -152,6 +152,7 @@ class QUILL_PT_mesh(bpy.types.Panel):
         #layout.separator()
         
         layout.operator("quill.add_mesh_gpencil", text="Add Grease Pencil", icon='OUTLINER_OB_GREASEPENCIL')
+        layout.operator("quill.import_lipsync", text="Import Lip Sync", icon='FILEBROWSER')
         
 
 class QUILL_PT_gpencil(bpy.types.Panel):

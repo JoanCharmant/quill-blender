@@ -14,7 +14,7 @@ else:
         export_quill,
         properties,
     )
-    from .operators import add_mesh_gpencil
+    from .operators import add_mesh_gpencil, import_lipsync
 
 from bpy.props import StringProperty, BoolProperty, FloatProperty, IntProperty, EnumProperty
 from bpy_extras.io_utils import ExportHelper, ImportHelper
@@ -420,6 +420,7 @@ def register():
         bpy.utils.register_class(cls)
 
     add_mesh_gpencil.register()
+    import_lipsync.register()
     properties.register()
     
     bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
@@ -431,6 +432,7 @@ def unregister():
     bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
 
     properties.unregister()
+    import_lipsync.unregister()
     add_mesh_gpencil.unregister()
 
     for cls in reversed(classes):
