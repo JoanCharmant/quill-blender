@@ -2,8 +2,51 @@ import bpy
 import logging
 import math
 import mathutils
+from mathutils.bvhtree import BVHTree
 from ..model import paint, quill_utils, sequence
 from . import transforms
+
+
+class SurfaceNormalSampler:
+    """Find flat normals on the original mesh, without evaluating modifiers."""
+
+    def __init__(self, mesh_obj):
+        mesh = mesh_obj.data
+        self.bvh = BVHTree.FromPolygons(
+            [vertex.co.copy() for vertex in mesh.vertices],
+            [tuple(poly.vertices) for poly in mesh.polygons],
+        )
+        self.world_to_mesh = mesh_obj.matrix_world.inverted()
+
+    def for_layer(self, layer_to_world):
+        # Stroke positions are in Grease Pencil layer coordinates.
+        # BVH positions and normals are in reference mesh coordinates.
+        layer_to_mesh = self.world_to_mesh @ layer_to_world
+        return SurfaceNormalLayerSampler(self.bvh, layer_to_mesh)
+
+
+class SurfaceNormalLayerSampler:
+    def __init__(self, bvh, layer_to_mesh):
+        self.bvh = bvh
+        self.layer_to_mesh = layer_to_mesh
+
+        # Normal transformation from reference mesh to GP layer space.
+        # This is the transpose of the position transform's 3x3 part.
+        self.normal_to_layer = layer_to_mesh.to_3x3().transposed()
+
+    def sample(self, point_layer):
+        point_mesh = self.layer_to_mesh @ point_layer
+        _, normal_mesh, _, _ = self.bvh.find_nearest(point_mesh)
+        if normal_mesh is None:
+            return None
+
+        normal_layer = self.normal_to_layer @ normal_mesh
+        if normal_layer.length_squared < 1e-12:
+            return None
+        normal_layer.normalize()
+
+        # Keep the same coordinate convention as exported GP point positions.
+        return transforms.swizzle_yup_location(normal_layer)
 
 
 def convert(obj, config):
@@ -14,6 +57,26 @@ def convert(obj, config):
     count_layers = len(gpencil_data.layers)
     if count_layers == 0:
         return None
+
+    # Grab the add-on properties with the export options for this object.
+    quill_props = obj.quill
+
+    # Build the surface sampler once for all layers and all strokes.
+    surface_sampler = None
+    if quill_props.gp_stroke_orientation == 'SURFACE':
+        mesh_obj = quill_props.gp_orientation_mesh
+        if mesh_obj is None or mesh_obj.type != 'MESH':
+            logging.warning(
+                "Stroke orientation is 'Surface' but there is no valid reference mesh. "
+                "Falling back to 'Camera'."
+            )
+        elif not mesh_obj.data.polygons:
+            logging.warning(
+                "Stroke orientation is 'Surface' but the reference mesh has no faces. "
+                "Falling back to 'Camera'."
+            )
+        else:
+            surface_sampler = SurfaceNormalSampler(mesh_obj)
 
     # We only support depth order = "3D" and thickness space = "WORLDSPACE",
     # as that’s what corresponds to Quill model.
@@ -40,7 +103,7 @@ def convert(obj, config):
         if gpencil_layer.hide:
             continue
         
-        paint_layer = make_paint_layer(gpencil_layer, gpencil_materials, gpencil_stroke_thickness_scale, config)
+        paint_layer = make_paint_layer(gpencil_layer, gpencil_materials, gpencil_stroke_thickness_scale, config, quill_props, obj, surface_sampler)
         if paint_layer is None:
             continue
         
@@ -49,7 +112,7 @@ def convert(obj, config):
     return group_layer
 
 
-def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, config):
+def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, config, quill_props, gp_obj, surface_sampler):
 
     gpv3 = bpy.app.version >= (4, 3, 0)
 
@@ -87,7 +150,14 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, config):
 
     # Layer-level transform
     gp_layer_transform = gpencil_layer.matrix_local if gpv3 else gpencil_layer.matrix_layer
-    translation, rotation, scale, flip = transforms.convert_transform(gp_layer_transform)
+
+    # A layer may have its own transform, independent of the GP object.
+    layer_sampler = None
+    if surface_sampler is not None:
+        layer_to_world = gp_obj.matrix_world @ gp_layer_transform
+        layer_sampler = surface_sampler.for_layer(layer_to_world)
+
+    translation, rotation, scale, flip = utils.convert_transform(gp_layer_transform)
     paint_layer.transform = sequence.Transform(flip, list(rotation), scale[0], list(translation))
 
     # Ajustments > Stroke thickness
@@ -146,7 +216,7 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, config):
 
             if show_stroke:
                 # This can be represented by a normal Quill stroke.
-                stroke = make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, config)
+                stroke = make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, config, quill_props, layer_sampler)
                 if stroke is None:
                     continue
                 drawing.data.strokes.append(stroke)
@@ -199,7 +269,7 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, config):
     return paint_layer
 
 
-def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, config):
+def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, config, quill_props, surface_sampler):
 
     gpv3 = bpy.app.version >= (4, 3, 0)
 
@@ -234,65 +304,22 @@ def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, c
     # GPencil > Layers > Adjustments > Tint Color + Factor.
     base_color = material.color
 
-    # Option to guess the drawing plane by looking at the points.
-    # If false we fall back to the camera position to compute a normal at each point.
-    # If there is no camera we fallback to the origin.
-    guess_drawing_plane = config["greasepencil_guess_drawing_plane"]
-    guessed_normal = mathutils.Vector((0, 1, 0))
+    # Export option for the normal orientation.
+    normal_orientation_mode = quill_props.gp_stroke_orientation
+    if normal_orientation_mode == 'SURFACE' and surface_sampler is None:
+        normal_orientation_mode = 'CAMERA'
+    
+    point_count = len(gp_stroke.points)
+    planar_normal = mathutils.Vector((0, 1, 0))
     camera_position = mathutils.Vector((0, 0, 0))
 
-    point_count = len(gp_stroke.points)
-
-    if guess_drawing_plane:
-        # Guess the drawing plane by looking at 3 points from the stroke.
-        # This assumes all the points are on the same plane (we don't fit a plane).
-        # If the user has drawn a stroke in 3D space, or imported from Quill, they should not 
-        # check that export option.
-        eps = 0.000001
-        start = gp_stroke.points[0].position if gpv3 else gp_stroke.points[0].co
-        end = gp_stroke.points[-1].position if gpv3 else gp_stroke.points[-1].co
-
-        if point_count >= 3:
+    if normal_orientation_mode == 'PLANE':
+        planar_normal = get_planar_normal(gp_stroke, gpv3, point_count)
+    elif normal_orientation_mode == 'CAMERA':
+        camera_position = get_camera_position()
             
-            mid_idx = point_count // 2
-            mid = gp_stroke.points[mid_idx].position if gpv3 else gp_stroke.points[mid_idx].co
-            
-            p = transforms.swizzle_yup_location(start)
-            p2 = transforms.swizzle_yup_location(mid)
-            p3 = transforms.swizzle_yup_location(end)
-
-            v1 = p2 - p
-            v2 = p3 - p
-            
-            guessed_normal = (v1).cross(v2)
-
-            if guessed_normal.length_squared > eps:
-                guessed_normal.normalize()
-            else:
-                # Colinear
-                direction = v1 if v1.length_squared > eps else v2
-                guessed_normal = get_arbitrary_normal(direction)
-                
-        elif point_count == 2:
-            
-            p = transforms.swizzle_yup_location(start)
-            p2 = transforms.swizzle_yup_location(end)
-            direction = p2 - p
-            guessed_normal = get_arbitrary_normal(direction)
-
-        elif point_count == 1:
-            # Single point, no orientation, fallback to up.
-            guessed_normal = mathutils.Vector((0, 1, 0))
-            
-    else:
-        camera = bpy.context.scene.camera
-        if camera is not None:
-            camera_position = bpy.context.scene.camera.matrix_world.to_translation()
-            camera_position = transforms.swizzle_yup_location(camera_position)
-
     bbox = quill_utils.bbox_empty()
     vertices = []
-    
     
     for i in range(point_count):
 
@@ -300,10 +327,16 @@ def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, c
         location = gp_point.position if gpv3 else gp_point.co
         p = transforms.swizzle_yup_location(location)
 
-        if guess_drawing_plane:
-            normal = guessed_normal
-        else:
+        if normal_orientation_mode == 'PLANE':
+            normal = planar_normal
+        elif normal_orientation_mode == 'SURFACE':
+            normal = surface_sampler.sample(location)
+        elif normal_orientation_mode == 'CAMERA':
             normal = (camera_position - p).normalized()
+
+        # If guessing failed, fallback to up.
+        if normal is None:
+            normal = mathutils.Vector((0, 1, 0))
         
         tangent = compute_tangent(gp_stroke, i, p)
 
@@ -357,6 +390,60 @@ def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, c
 
     id = 0
     return paint.Stroke(id, bbox, brush_type, disable_rotational_opacity, vertices)
+
+
+def get_camera_position():
+    # Get the camera position in world space.
+    # If there is no camera, use the origin.
+    scene = bpy.context.scene
+    if scene.camera is not None:
+        camera_position = scene.camera.matrix_world.to_translation()
+        camera_position = transforms.swizzle_yup_location(camera_position)
+        return camera_position
+    else:
+        return mathutils.Vector((0, 0, 0))
+
+
+def get_planar_normal(gp_stroke, gpv3, point_count):
+    # Guess the drawing plane by looking at 3 points from the stroke.
+    # This assumes all the points are on the same plane (we don't fit a plane).
+    # If the user has drawn a stroke in 3D space, or imported from Quill, they should not 
+    # use that export option.
+    eps = 0.000001
+    start = gp_stroke.points[0].position if gpv3 else gp_stroke.points[0].co
+    end = gp_stroke.points[-1].position if gpv3 else gp_stroke.points[-1].co
+
+    if point_count >= 3:
+        
+        mid_idx = point_count // 2
+        mid = gp_stroke.points[mid_idx].position if gpv3 else gp_stroke.points[mid_idx].co
+        
+        p = transforms.swizzle_yup_location(start)
+        p2 = transforms.swizzle_yup_location(mid)
+        p3 = transforms.swizzle_yup_location(end)
+
+        v1 = p2 - p
+        v2 = p3 - p
+        
+        planar_normal = (v1).cross(v2)
+
+        if planar_normal.length_squared > eps:
+            planar_normal.normalize()
+        else:
+            # Colinear
+            direction = v1 if v1.length_squared > eps else v2
+            planar_normal = get_arbitrary_normal(direction)
+            
+    elif point_count == 2:
+        
+        p = transforms.swizzle_yup_location(start)
+        p2 = transforms.swizzle_yup_location(end)
+        direction = p2 - p
+        planar_normal = get_arbitrary_normal(direction)
+
+    elif point_count == 1:
+        # Single point, no orientation, fallback to up.
+        planar_normal = mathutils.Vector((0, 1, 0))
 
 
 def get_arbitrary_normal(v):
