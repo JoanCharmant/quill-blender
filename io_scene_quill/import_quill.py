@@ -273,7 +273,6 @@ class QuillImporter:
             # We give priority to the original file.
             # Note: Quill importer only supports FBX and OBJ files.
             file_path = layer.implementation.import_file_path
-            model_data = None
 
             if file_path and os.path.isfile(file_path):
                 ext = os.path.splitext(file_path)[1].lower()
@@ -292,6 +291,7 @@ class QuillImporter:
                         obj = bpy.context.selected_objects[0]
                         self.setup_obj(obj, layer, parent_obj, layer_path)
                         self.setup_animation(obj, layer, offset)
+                        opacity.setup(layer, [(obj, "color", 3, obj)])
                         return
                     
                 elif ext == ".obj":
@@ -302,6 +302,7 @@ class QuillImporter:
                     obj = bpy.context.selected_objects[0]
                     self.setup_obj(obj, layer, parent_obj, layer_path)
                     self.setup_animation(obj, layer, offset)
+                    opacity.setup(layer, [(obj, "color", 3, obj)])
                     return
                 else:
                     logging.warning("Unsupported model file format: %s", ext)
@@ -472,6 +473,7 @@ class QuillImporter:
         for child_layer, obj in mapping.items():
             self.setup_obj(obj, child_layer, group_obj, layer_path + "/" + layer.name)
             self.setup_animation(obj, child_layer, offset)
+            opacity.setup(child_layer, [(obj, "color", 3, obj)])
 
         return
 
