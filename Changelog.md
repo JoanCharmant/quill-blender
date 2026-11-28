@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.8.0
+
+Updated minimum version to Blender 4.3.0.
+
+Importer
+- New option to import the color palette from the Quill scene.
+
+Exporter
+- Grease Pencil: Export options are now on each Grease Pencil object instead of the export dialog.
+- Grease Pencil: New option to use the nearest face of a reference mesh to orient the strokes.
+- Grease Pencil: New option to set the resolution of round caps.
+- Grease Pencil: Improved round caps geometry.
+- Grease Pencil: Export the outline of fills as a ribbon stroke.
+- Wireframe: Support exporting Keymesh animations.
+
+Operators
+- New operator on meshes to create a Grease Pencil object and configure it for surface painting.
+
+
 ## 1.7.0
 
 Importer
