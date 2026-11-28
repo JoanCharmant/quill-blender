@@ -40,7 +40,7 @@ Properties shared by all layer types
 
 Visibility is imported but treated differently because Blender objects don't inherit visibility (hiding the parent doesn't hide the children).
 
-By default hidden layers are not imported. You can force their import by unchecking Limit to > Visible layers in the import dialog. In this case hidden layer groups will be imported and forced visible.
+By default hidden layers are not imported. You can force it by unchecking Limit to > Visible layers in the import dialog. In this case hidden layer groups will be imported and forced visible.
 
 ### Key frame animation data
 
@@ -52,7 +52,7 @@ By default hidden layers are not imported. You can force their import by uncheck
 | Offset key frames  | ✅ |
 | Looping  | ✅ |
 | Clips  | ✅ |
-| Key frame interpolation  | ✅ |
+| Interpolation modes  | ✅ |
 
 The Blender scene frame rate is set to the Quill scene frame rate before importing.
 
@@ -61,29 +61,31 @@ Key frame animation beyond the end of the Blender timeline is not baked, you sho
 **Loops and clips over transform key frames**
 
 How transform key frames are imported is configured under Animation > Transform Keys in the import dialog:
-- **Keyframes** (default): 
-    - This is the easiest to edit afterwards.
+- **Baked** (default): 
+    - Use this to play back looping or clipped animations as they appear in Quill.
+    - The Quill animation is sampled on every frame of the Blender timeline, taking looping, clips and offsets of parent sequences into account.
+    - Frame holds are collapsed.
+    - All interpolation modes are supported and should match Quill exactly.
+    - Transform pivot is supported.
+    
+- **Keyframes**: 
+    - This is the easiest to edit afterwards but has limitations.
     - Each Quill key becomes a Blender key frame, with matching interpolation. 
     - When a parent sequence loops, one iteration is keyed and a cyclic modifier repeats it indefinitely.
-    - Layers that can't be represented this way (clips on parent sequences, loops inside loops, or a loop or clip cutting in the middle of an interpolation) are baked automatically.
-    - The easing interpolation modes `Ease in`, `Ease out`, and `Ease in/out` are supported with the equivalent Blender modes but may not be an exact match on intermediate frames.
-    - Having a non-default transform pivot is not currently supported.
+    - Layers that can't be represented this way  are baked automatically.
+    - The interpolation modes `Ease in`, `Ease out`, and `Ease in/out` use the equivalent Blender modes but may not be an exact match.
+    - If there is a non-zero transform pivot the intermediate frames may not match Quill at all.
 
-- **Bake**: 
-    - Use this to play back looping or clipped animations as they appear in Quill.
-    - the Quill animation is sampled on every frame of the Blender timeline, taking looping, clips and offsets of parent sequences into account.
-    - Frame holds are collapsed.
-    - All key frame interpolation modes are supported and should match Quill exactly.
-    - Custom transform pivot is supported.
+
 - **None**: 
-    - only the base transform is imported.
+    - Only the base transform is imported.
     
 
 **Opacity**
 
 Both the static layer opacity and the animated opacity key frames are imported. 
 
-Opacity key frames are baked on import, meaning that the Quill opacity is sampled on every frame of the Blender timeline and a key frame is created at each frame.
+Opacity key frames are baked on import, the Quill opacity is sampled on every frame of the Blender timeline and a key frame is created at each frame.
 
 
 ## Quill paint layers
@@ -124,11 +126,15 @@ Layer level opacity is stored in the object color alpha channel. The material sh
 
 Animation beyond the end of the Blender timeline is not imported, you should extend the frame range before importing if needed.
 
-For the base frame by frame animation the addon creates a separate mesh object for each drawing and animate the visibility of these objects so that only one object is visible on a particular frame.
+For the base frame by frame animation the addon has two modes depending on whether the Keymesh add-on is installed.
 
-Looping of the base frame by frame animation is supported, as well as clips, both on the paint layer itself and on parent sequences. Clip offsets (left-trim) are also supported.
+Without the Keymesh add-on, the addon creates a separate mesh object for each drawing and animate the visibility of these objects so that only one object is visible on a particular frame.
 
-Looping and clips of parent sequences also apply to transform key frames, see the Transform Keys option above.
+With the Keymesh add-on, the addon creates a single Keymesh object and adds each drawing as a block in the Keymesh. The frame by frame animation is imported as Keymesh animation.
+
+Clips and loops are supported both at the layer level and in parent groups or sequences.
+
+Looping and clips of parent sequences also apply to transform key frames.
 
 
 ### Import as Grease Pencil
@@ -236,7 +242,7 @@ In Quill making a sound layer invisible (with the eye icon) does not mute the so
 
 However, if the sound layer is inside a hidden group it will not be loaded as the group will be excluded.
 
-Changing the opacity (slider) of a sound layer changes the volume of the sound. This is imported as the volume of the sound strip in the sequencer. Opacity key frames are imported as volume key frames.
+Changing the opacity (slider) of a sound layer in Quill controls the volume. This is imported as the volume of the sound strip in the sequencer. Opacity key frames are imported as volume key frames.
 
 
 ## Quill model layers

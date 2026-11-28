@@ -5,15 +5,29 @@
 Updated minimum version to Blender 4.3.0.
 
 Importer
-- New option to import the color palette from the Quill scene.
+
+- Support the full animation model for transform keys, either as baked or sparse key frames.
+- Baked mode: support for pivot not located at the origin.
+- Key frames mode: transform key frames inside loops are keyed once and repeated with a modifier.
+- Key frames mode: layers inside clips fall back to baked mode.
+- Support layer opacity, including inherited opacity from parent groups and animated opacity.
+- Support opacity for Mesh, Grease Pencil, Images, Models and Sound layers (volume control).
+- Option to import the color palette from the Quill state file.
+- Fix: camera field of view was wrong.
+- Fix: rotations now use quaternions to avoid flip issues.
+- Fix: transform keys could be using the wrong frame rate.
+- Fix: animated root layer rotation could be wrong.
+- Fix: animated cameras and viewpoints scale could be wrong.
 
 Exporter
 - Grease Pencil: Export options are now on each Grease Pencil object instead of the export dialog.
 - Grease Pencil: New option to use the nearest face of a reference mesh to orient the strokes.
 - Grease Pencil: New option to set the resolution of round caps.
-- Grease Pencil: Improved round caps geometry.
-- Grease Pencil: Export the outline of fills as a ribbon stroke.
+- Grease Pencil: Export the outline of fill objects as a ribbon stroke.
 - Wireframe: Support exporting Keymesh animations.
+- Camera: support for sensor fit and sensor width and height.
+- Fix: Grease Pencil round caps geometry was slightly incorrect.
+- Fix: Camera field of view was wrong.
 
 Operators
 - New operator on meshes to create a Grease Pencil object and configure it for surface painting.
