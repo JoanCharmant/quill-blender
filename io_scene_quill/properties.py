@@ -1,6 +1,7 @@
 import bpy
 from bpy.props import StringProperty, BoolProperty, FloatProperty, IntProperty, EnumProperty, PointerProperty
 
+
 def path_options():
     if bpy.app.version >= (4, 5, 0):
         return {'PATH_SUPPORTS_BLEND_RELATIVE'}
@@ -110,12 +111,40 @@ class DATA_PG_quill(bpy.types.PropertyGroup):
     )
 
 
-class QUILL_PT_gpencil_export(bpy.types.Panel):
+class QUILL_PT_mesh(bpy.types.Panel):
+
+    # Panel located in Mesh objects properties.
+    # Export options specific to this Mesh object.
+    
+    bl_label = "Quill"
+    bl_space_type = 'PROPERTIES'
+    bl_region_type = 'WINDOW'
+    bl_context = 'object'
+    bl_order = 100
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.object
+        return obj is not None and obj.type == 'MESH'
+
+    def draw(self, context):
+        layout = self.layout
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        settings = context.object.quill
+
+        # TODO: Add wireframe options here.
+        #layout.separator()
+        
+        layout.operator("quill.add_mesh_gpencil", text="Add Grease Pencil", icon='OUTLINER_OB_GREASEPENCIL')
+        
+
+class QUILL_PT_gpencil(bpy.types.Panel):
 
     # Panel located in Grease Pencil objects properties.
     # Export options specific to this GP object.
     
-    bl_label = "Quill Export"
+    bl_label = "Quill"
     bl_space_type = 'PROPERTIES'
     bl_region_type = 'WINDOW'
     bl_context = 'object'
@@ -141,7 +170,8 @@ class QUILL_PT_gpencil_export(bpy.types.Panel):
 classes = (
     OBJECT_PG_quill,
     DATA_PG_quill,
-    QUILL_PT_gpencil_export,
+    QUILL_PT_mesh,
+    QUILL_PT_gpencil,
 )
 
 

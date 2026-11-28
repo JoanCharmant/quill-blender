@@ -4,7 +4,7 @@ if "bpy" in locals():
     for mod in [import_quill,
                 export_quill,
                 properties,
-                ]:
+                add_mesh_gpencil,]:
         importlib.reload(mod)
     print("Add-on Reloaded: Quill")
 else:
@@ -14,6 +14,7 @@ else:
         export_quill,
         properties,
     )
+    from .operators import add_mesh_gpencil
 
 from bpy.props import StringProperty, BoolProperty, FloatProperty, IntProperty, EnumProperty
 from bpy_extras.io_utils import ExportHelper, ImportHelper
@@ -404,8 +405,9 @@ def register():
     for cls in classes:
         bpy.utils.register_class(cls)
 
+    add_mesh_gpencil.register()
     properties.register()
-
+    
     bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
 
@@ -415,6 +417,7 @@ def unregister():
     bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
 
     properties.unregister()
+    add_mesh_gpencil.unregister()
 
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
