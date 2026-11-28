@@ -4,7 +4,7 @@ import logging
 import mathutils
 from math import radians
 
-from .importers import materials, paint_to_curve, paint_to_gpencil, paint_to_mesh, picture_to_image, sound_to_strip, timeline, transform_animation, transforms
+from .importers import materials, opacity, paint_to_curve, paint_to_gpencil, paint_to_mesh, picture_to_image, sound_to_strip, timeline, transform_animation, transforms
 from .model import quill_utils
 
 
@@ -125,6 +125,11 @@ class QuillImporter:
                 # Import the drawings and animate them.
                 paint_to_mesh.convert(self.config, obj, layer, self.material, use_keymesh, self.lipsync_data)
 
+                # The Keymesh object owns the alpha, otherwise each drawing does.
+                targets = [obj] if use_keymesh else list(obj.children)
+                opacity.setup(
+                    layer, [(target, "color", 3, target) for target in targets])
+
             elif self.config["convert_paint"] == "GPENCIL" or self.config["convert_paint"] == "GREASEPENCIL":
 
                 data = None
@@ -140,6 +145,10 @@ class QuillImporter:
                 self.setup_animation(obj, layer, offset)
 
                 paint_to_gpencil.convert(obj, layer)
+
+                if len(data.layers) > 0:
+                    gpencil_layer = data.layers[len(data.layers) - 1]
+                    opacity.setup(layer, [(gpencil_layer, "opacity", -1, data)])
 
             elif self.config["convert_paint"] == "CURVE":
 
