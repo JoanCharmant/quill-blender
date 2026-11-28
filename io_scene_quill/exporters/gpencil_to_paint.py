@@ -58,13 +58,12 @@ def convert(obj, config):
     if count_layers == 0:
         return None
 
-    # Grab the add-on properties with the export options for this object.
-    quill_props = obj.quill
+    props = obj.quill
 
     # Build the surface sampler once for all layers and all strokes.
     surface_sampler = None
-    if quill_props.gp_stroke_orientation == 'SURFACE':
-        mesh_obj = quill_props.gp_orientation_mesh
+    if props.gp_stroke_orientation == 'SURFACE':
+        mesh_obj = props.gp_orientation_mesh
         if mesh_obj is None or mesh_obj.type != 'MESH':
             logging.warning(
                 "Stroke orientation is 'Surface' but there is no valid reference mesh. "
@@ -103,7 +102,7 @@ def convert(obj, config):
         if gpencil_layer.hide:
             continue
         
-        paint_layer = make_paint_layer(gpencil_layer, gpencil_materials, gpencil_stroke_thickness_scale, config, quill_props, obj, surface_sampler)
+        paint_layer = make_paint_layer(gpencil_layer, gpencil_materials, gpencil_stroke_thickness_scale, props, obj, surface_sampler)
         if paint_layer is None:
             continue
         
@@ -112,7 +111,7 @@ def convert(obj, config):
     return group_layer
 
 
-def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, config, quill_props, gp_obj, surface_sampler):
+def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, props, gp_obj, surface_sampler):
 
     gpv3 = bpy.app.version >= (4, 3, 0)
 
@@ -216,7 +215,7 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, config, 
 
             if show_stroke:
                 # This can be represented by a normal Quill stroke.
-                stroke = make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, config, quill_props, layer_sampler)
+                stroke = make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, props, layer_sampler)
                 if stroke is None:
                     continue
                 drawing.data.strokes.append(stroke)
@@ -269,7 +268,7 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, config, 
     return paint_layer
 
 
-def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, config, quill_props, surface_sampler):
+def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, props, surface_sampler):
 
     gpv3 = bpy.app.version >= (4, 3, 0)
 
@@ -283,11 +282,11 @@ def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, c
 
     # Default to Cylinder brush.
     brush_type = paint.BrushType.CYLINDER
-    if config["greasepencil_brush_type"] == "ELLIPSE":
+    if props.gp_brush_type == "ELLIPSE":
         brush_type = paint.BrushType.ELLIPSE
-    elif config["greasepencil_brush_type"] == "CUBE":
+    elif props.gp_brush_type == "CUBE":
         brush_type = paint.BrushType.CUBE
-    elif config["greasepencil_brush_type"] == "RIBBON":
+    elif props.gp_brush_type == "RIBBON":
         brush_type = paint.BrushType.RIBBON
 
     # Ignore cap modes (ROUND, FLAT).
@@ -305,7 +304,7 @@ def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, c
     base_color = material.color
 
     # Export option for the normal orientation.
-    normal_orientation_mode = quill_props.gp_stroke_orientation
+    normal_orientation_mode = props.gp_stroke_orientation
     if normal_orientation_mode == 'SURFACE' and surface_sampler is None:
         normal_orientation_mode = 'CAMERA'
     
@@ -384,7 +383,7 @@ def make_normal_stroke(gp_stroke, material, thickness_scale, thickness_offset, c
     if vertices[0].width > 0:
         caps_type = "FLAT"
         has_round_caps = (gpv3 and gp_stroke.start_cap == 0) or (not gpv3 and gp_stroke.start_cap_mode == 'ROUND')
-        if has_round_caps and config["greasepencil_match_round_caps"]:
+        if has_round_caps and props.gp_match_round_caps:
             caps_type = "ROUND"
         add_caps(vertices, caps_type, bbox)
 
