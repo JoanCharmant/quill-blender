@@ -79,9 +79,16 @@ class OBJECT_PG_quill(bpy.types.PropertyGroup):
     )
 
     gp_match_round_caps: BoolProperty(
-        name="Match round caps",
-        description="Add extra vertices to the end of strokes to match Blender caps. This is only used if the strokes are created with Round caps in the first place.",
+        name="Match Round Caps",
+        description="Add extra vertices to the end of strokes to match Blender caps. This is only used if the strokes were created with Round caps in Blender.",
         default=True,
+    )
+
+    gp_round_caps_vertices: IntProperty(
+        name="Round Cap Resolution",
+        description="Number of intermediate vertices per round cap. Higher values produce smoother caps but increase the number of vertices in the exported strokes.",
+        default=4,
+        min=1,
     )
 
     gp_fill_outline_width: FloatProperty(
@@ -173,6 +180,7 @@ class QUILL_PT_gpencil(bpy.types.Panel):
         layout.prop(settings, "gp_stroke_orientation")
         layout.prop(settings, "gp_orientation_mesh")
         layout.prop(settings, "gp_match_round_caps")
+        layout.prop(settings, "gp_round_caps_vertices")
         layout.prop(settings, "gp_fill_outline_width")
         
 

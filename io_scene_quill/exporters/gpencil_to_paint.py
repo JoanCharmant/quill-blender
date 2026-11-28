@@ -320,13 +320,12 @@ def make_stroke(gp_stroke, material, thickness_offset, fill_outline, props, surf
     # - if the user disabled round caps in export settings, also just add zero width endings.
     # - otherwise, for round caps, add a few vertices to rebuild them.
     # This is independent of the export brush type.
-    round_cap_segments = 5
     if (not gp_stroke.cyclic and not fill_outline and vertices[0].width > 0):
         caps_type = "FLAT"
         has_round_caps = gp_stroke.start_cap == 0
         if has_round_caps and props.gp_match_round_caps:
             caps_type = "ROUND"
-        add_caps(vertices, caps_type, round_cap_segments, bbox)
+        add_caps(vertices, caps_type, props.gp_round_caps_vertices, bbox)
 
     id = 0
     return paint.Stroke(id, bbox, brush_type, disable_rotational_opacity, vertices)
@@ -502,7 +501,7 @@ def get_color(input_color, base_color):
         input_color[2] * alpha + base_color[2] * beta)
 
 
-def add_caps(vertices, caps_type, round_cap_segments, bbox):
+def add_caps(vertices, caps_type, round_caps_vertices, bbox):
 
     # Create the caps if needed.
     # We assume both start and end caps are the same, it's seemingly impossible to
@@ -542,24 +541,20 @@ def add_caps(vertices, caps_type, round_cap_segments, bbox):
 
     elif caps_type == 'ROUND':
 
-        def make_hemisphere(vertices, start_index, end_index, radius, count):
-            # Create intermediate points to make a hemisphere.
-            # start_index is at the base of the hemisphere.
+        def make_round_cap(vertices, start_index, end_index, radius, count):
+            # Create intermediate points along a circular cap.
+            # start_index is at the base.
             extra_vertices = []
+            start = vertices[start_index]
+            end = vertices[end_index]
+            direction = (end.position - start.position).normalized()
+            
             for i in range(count):
-                k = (i+1)/(count+1)
-                dir = (vertices[end_index].position - vertices[start_index].position).normalized()
-                p = vertices[start_index].position + dir * (k * radius)
-                dist = (p - vertices[start_index].position).length
-                angle = math.acos(dist / radius)
-                width = math.sin(angle) * radius
-
-                normal = vertices[start_index].normal
-                tangent = vertices[start_index].tangent
-                color = vertices[start_index].color
-                opacity = vertices[start_index].opacity
-
-                vertex = paint.Vertex(p, normal, tangent, color, opacity, width)
+                angle = (i + 1) / (count + 1) * math.pi / 2
+                distance = math.sin(angle) * radius
+                width = math.cos(angle) * radius
+                p = start.position + direction * distance
+                vertex = paint.Vertex(p, start.normal, start.tangent, start.color, start.opacity, width)
                 extra_vertices.append(vertex)
 
             return extra_vertices
@@ -574,7 +569,7 @@ def add_caps(vertices, caps_type, round_cap_segments, bbox):
         vertex = paint.Vertex(p, normal, tangent, color, opacity, width)
         vertices.insert(0, vertex)
         bbox = quill_utils.bbox_add_point(bbox, p)
-        extra_vertices = make_hemisphere(vertices, 1, 0, vertices[1].width, round_cap_segments)
+        extra_vertices = make_round_cap(vertices, 1, 0, vertices[1].width, round_caps_vertices)
         for i in range(len(extra_vertices)):
             bbox = quill_utils.bbox_add_point(bbox, extra_vertices[i].position)
             vertices.insert(1, extra_vertices[i])
@@ -589,7 +584,7 @@ def add_caps(vertices, caps_type, round_cap_segments, bbox):
         vertex = paint.Vertex(p, normal, tangent, color, opacity, width)
         vertices.append(vertex)
         bbox = quill_utils.bbox_add_point(bbox, p)
-        extra_vertices = make_hemisphere(vertices, len(vertices) - 2, len(vertices) - 1, vertices[-2].width, round_cap_segments)
+        extra_vertices = make_round_cap(vertices, len(vertices) - 2, len(vertices) - 1, vertices[-2].width, round_caps_vertices)
         for i in range(len(extra_vertices)):
             bbox = quill_utils.bbox_add_point(bbox, extra_vertices[i].position)
             vertices.insert(len(vertices) - 1, extra_vertices[i])
