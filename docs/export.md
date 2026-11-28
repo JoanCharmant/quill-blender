@@ -16,11 +16,11 @@ The following object types are supported when exporting Blender scenes:
 
 | Feature |Status|
 | ------------- |:---:|
-| Mesh | ⚠️¹ |
-| Curve | ❌¹ |
+| Mesh | ⚠️¹ ² |
+| Curve | ❌² |
 | Surface    | ❌ |
 | Metaball  | ❌ |
-| Text  | ❌¹ |
+| Text  | ❌² |
 | Volume  | ❌ |
 | Grease Pencil  | ⚠️ |
 | Armature  | ⚠️ |
@@ -34,7 +34,9 @@ The following object types are supported when exporting Blender scenes:
 | Force field  | ❌ |
 | Collection instance  | ❌ |
 
-¹ Mesh, Curve and Text objects can be converted to Grease Pencil objects using Blender built-in converters and then exported to Quill. For Text, only the outline of the characters is converted.
+¹ If a mesh object was imported from Quill, it is exported back as its original Quill strokes.
+
+² Mesh, Curve and Text objects can be converted to Grease Pencil objects using Blender built-in converters and then exported to Quill. For Text, only the outline of the characters is converted.
 
 
 ## Empty
@@ -45,7 +47,19 @@ Empty objects with the subtype "Image" are exported to Image layers.
 
 ## Camera
 
-Camera objects are converted to Quill cameras. The field of view should generally match but is known to not be 100% pixel perfect. Double check in Quill that the framing is still appropriate and adjust if needed.
+Camera objects are converted to Quill cameras. 
+
+| Feature |Status|
+| ------------- |:---:|
+| Lens type | ⚠️ |
+| Field of view | ✅ |
+| Lens unit | ✅ |
+| Shift X, Y | ❌ |
+| Clipping distance | ❌ |
+| Sensor fit | ✅ |
+| Sensor width, height | ✅ |
+
+Only the perspective camera type is supported.
 
 
 ## Grease Pencil

@@ -1,9 +1,10 @@
 
 import os
+
 import bpy
 import logging
 import mathutils
-from math import degrees, radians
+from math import atan, degrees, radians, tan
 from .model import quill_utils, sequence
 from .exporters import armature_to_paint, gpencil_to_paint, image_to_picture, transforms, wireframe_to_paint
 from .utils.keymesh import keymesh_get_frame_sequence
@@ -139,15 +140,21 @@ class QuillExporter:
                 self.export_mesh_wireframe(obj, parent_layer)
 
         elif obj.type == "CAMERA":
-            layer = quill_utils.create_camera_layer(obj.name)
-
-            # FOV.
-            # FIXME: FOV is not quite right.
+            
+            # Convert between camera models.
             # Blender uses a customisable sensor size and sensor fit system.
             # Quill is based on a fixed sensor size of 24mm and only stores the FOV (in degrees),
             # and is independent of the image aspect ratio.
-            fov = obj.data.angle * (24/36)
+            # Derive the vertical FOV from Blender's camera frame.
+            data = obj.data
+            frame = data.view_frame(scene=bpy.context.scene)
+            height = max(v.y for v in frame) - min(v.y for v in frame)
+            distance = -frame[0].z
+            fov = 2.0 * atan(height / (2.0 * distance))
+            
+            layer = quill_utils.create_camera_layer(obj.name)
             layer.implementation.fov = degrees(fov)
+
             self.setup_layer(layer, obj, parent_layer)
             self.animate_layer(layer, obj)
 
