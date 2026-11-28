@@ -38,6 +38,7 @@ The add-on reads and writes native Quill file format.
     - Quill model layers become Mesh objects.
 - Import frame by frame animation as Mesh sequences or Grease Pencil frames.
 - Import transform keyframes.
+- Import opacity keyframes.
 
 
 [Detailed status of supported Quill features during import](docs/import.md)

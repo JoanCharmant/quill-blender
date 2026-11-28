@@ -36,6 +36,7 @@ Properties shared by all layer types
 | Collapsed    | ❌ |
 | Transform    | ✅ |
 | Pivot    | ⚠️ |
+| Opacity    | ✅ |
 
 Visibility is imported but treated differently because Blender objects don't inherit visibility (hiding the parent doesn't hide the children).
 
@@ -46,7 +47,7 @@ By default hidden layers are not imported. You can force their import by uncheck
 | Feature |Status|
 | ------------- |:---:|
 | Transform  key frames  | ✅ |
-| Opacity key frames  | ❌ |
+| Opacity key frames  | ✅ |
 | Visibility key frames    | ✅ |
 | Offset key frames  | ✅ |
 | Looping  | ✅ |
@@ -76,6 +77,13 @@ How transform key frames are imported is configured under Animation > Transform 
     - Custom transform pivot is supported.
 - **None**: 
     - only the base transform is imported.
+    
+
+**Opacity**
+
+Both the static layer opacity and the animated opacity key frames are imported. 
+
+Opacity key frames are baked on import, meaning that the Quill opacity is sampled on every frame of the Blender timeline and a key frame is created at each frame.
 
 
 ## Quill paint layers
@@ -108,6 +116,8 @@ A single "Principled BSDF" material is created and shared by all imported meshes
 To preview the scene with colors that match Quill as much as possible:
 - In viewport shading mode "Material Preview", the colors should be pretty close but make sure the color management is set up correctly under Render > Color Management, with Display Device = `sRGB` and View Transform = `Standard` (not `AgX`). You can also go in the options and set the Render Pass to `Diffuse Color` (instead of `Combined`) to disregard some effects of the PBR material, or change the material to a Diffuse BSDF.
 - Alternatively, in Viewport shading mode "Solid", go in the shading options, select Lighting = `Flat`, and Color = `Attribute`.
+
+Layer level opacity is stored in the object color alpha channel. The material shader multiplies the vertex alpha by the object color alpha to get the final opacity. It is not visible in Solid shading mode, but it is visible in Material Preview and Rendered shading modes.
 
 
 #### Mesh animation
@@ -143,6 +153,8 @@ All brushes are imported but they are converted to the Grease Pencil line which 
 
 ⚠️ Warning: if your Quill artwork uses the Ribbon brush it will look completely bloated when imported, because Grease Pencil is like a billboard always facing the viewer. It will not respect the orientation of the Ribbon, or of any other Quill brush. This is why the Cylinder brush, with its quasi-radial symmetry, is the only visually compatible brush.
 
+Layer level opacity is imported and set in the Grease Pencil transparency.
+
 #### Grease Pencil Caps type
 
 All strokes are created with Caps type `Round`. This shouldn't really matter since Quill already adds a zero-width point at the ends of all strokes so whether it's round or square doesn't make a difference. In Blender the caps are added dynamically by the renderer, this is relevant for exporting and round-tripping (more details on the export page).
@@ -164,7 +176,7 @@ Only the base animation is supported. Clips are not supported.
 
 ### Import as Curve
 
-When importing paint layers as Curve objects, the paint strokes are converted to polyline splines. Only the point positions are retained. Animation is not supported, only the first drawing is imported.
+When importing paint layers as Curve objects, the paint strokes are converted to polyline splines. Only the point positions are retained. Animation is not supported, only the first drawing is imported. Opacity is not supported.
 
 This option is mainly used to attach other objects to Quill strokes using the "Follow Path" constraint. This can be used for example to attach a Blender camera to a trajectory that was drawn in Quill.
 
@@ -194,6 +206,9 @@ Quill file format contains both the original path the image was loaded from and 
 
 Only type = `2D` is supported. `360 Equirectangular Mono` and `360 Equirectangular Stereo` are not supported.
 
+Layer level opacity is imported and set in the Image object color alpha channel.
+
+
 ## Quill sound layers
 
 Quill sound layers are imported as Speaker objects and channels with sound strips in Blender sequencer.
@@ -209,13 +224,19 @@ Quill sound layers are imported as Speaker objects and channels with sound strip
 | Clips in the sound layer | ✅ |
 | Clips in parent layers  | ❌ |
 
-Quill file format contains both the original path the sound was loaded from and the raw sound data in the QBIN file. The importer uses the file path in priority. If the file is no longer available it will read the data from the QBIN file, extract it to a new .wav file in the Quill project folder, and load it from there.
+Quill file format contains both the path to the audio file and the sound data in the QBIN file. The importer uses the file path in priority. If the file is no longer available it will read the data from the QBIN file, extract it to a new .wav file in the Quill project folder, and load it from there.
 
-A speaker object is created to match the sound layer position and animation but it is not linked with the audio file.
+A speaker object is created to match the sound layer position and animation but it is not linked with the audio file. Instead, the audio file is loaded in the Blender video sequencer as a sound strip.
 
-Clips created in the sound layer itself are recreated as sound strips in Blender video sequencer so the sound should start and stop at the correct times and with the correct offset. Looping is not supported as it doesn't seem to be supported in Blender strips.
+Clips of the sound layer become sound strips in the video sequencer. The sound should start and stop at the correct times and with the correct offset. Looping is not supported as it doesn't seem to be supported in Blender strips.
 
-In Quill making a sound layer invisible does not mute the sound so sound layers are always loaded even if the option to include hidden layers is unchecked. To mute the sound you can mute it from the video sequencer. However, if the sound layer is inside a hidden group it will not be loaded as the group will be excluded.
+**Visibility and Opacity**
+
+In Quill making a sound layer invisible (with the eye icon) does not mute the sound. For this reason the importer always loads sound layers.
+
+However, if the sound layer is inside a hidden group it will not be loaded as the group will be excluded.
+
+Changing the opacity (slider) of a sound layer changes the volume of the sound. This is imported as the volume of the sound strip in the sequencer. Opacity key frames are imported as volume key frames.
 
 
 ## Quill model layers
@@ -240,6 +261,8 @@ Animation of sub-mesh layers is supported.
 Shading model and Render wireframe are render-time properties in Quill and are ignored by the importer.
 
 For the import scale in Quill import dialog (meters, centimeter, etc.), Quill bakes it in the transform of the top-level group, so it is automatically imported by the add-on.
+
+Layer level opacity is imported and set in the object color alpha channel. The material shader is not modified so if you want to take it into account you need to use the object color alpha channel in your material shader.
 
 
 ## Import dialog
