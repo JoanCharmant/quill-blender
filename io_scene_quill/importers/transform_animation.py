@@ -124,7 +124,7 @@ def bake_transform(obj, layer, kktt, do_scale=True, correction=None):
     pivot = layer.pivot.translation if layer.pivot is not None else (0.0, 0.0, 0.0)
     pivot_loc = mathutils.Vector(pivot)
 
-    import_start, import_end = timeline.setup_frame_range(scn)
+    import_start, import_end = timeline.get_import_frame_range(scn)
     
     # Sample the transform at every frame.
     # When a parent is hidden (between clips) hold the last value.

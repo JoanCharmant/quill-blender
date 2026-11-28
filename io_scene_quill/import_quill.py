@@ -37,27 +37,15 @@ class QuillImporter:
         # Deselect everything.
         for obj in bpy.context.view_layer.objects:
             obj.select_set(False)
-
-        #bpy.context.scene.frame_set(1)
-
-        # Find the last visible frame to extend the Blender timeline.
-        # This is commented out for now since it may result in very long loading times.
-        # ticks_per_second = 12600
-        # ticks_per_frame = int(ticks_per_second / quill_scene.sequence.framerate)
-        # frame_end = quill_utils.find_last_visible_frame(quill_scene.sequence.root_layer, ticks_per_frame)
-        # if (frame_end > 0 and frame_end > bpy.context.scene.frame_end):
-        #     logging.info("Extending Blender timeline to frame %d.", frame_end)
-        #     bpy.context.scene.frame_end = frame_end
-
-        # Transform key frames are converted using the scene frame rate and frame range,
-        # so these must match Quill before any layer is imported.
+        
+        # Set the Blender frame rate and frame range before importing layers.
         scn = bpy.context.scene
         framerate = quill_scene.sequence.framerate
         if framerate:
             scn.render.fps = int(framerate)
             scn.render.fps_base = 1.0
-        if self.config["transform_keys"] != "NONE":
-            timeline.setup_frame_range(scn)
+
+        timeline.setup_frame_range(scn)
 
         # Create the shared material.
         self.material = None

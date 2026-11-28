@@ -28,19 +28,28 @@ def setup_frame_range(scn):
     # Bottom line: if a buffer is needed for simulation, start the frame range in the negative instead of 1000.
     #--------------------------------------------------------------
 
-    import_end = scn.frame_end
     if scn.frame_start <= 0:
-        import_start = 0
-    elif scn.frame_start == 1:
-        scn.frame_start = 0
-        import_start = 0
-    else:
-        count_frames = scn.frame_end - scn.frame_start
-        scn.frame_start = 0
-        import_start = 0
-        import_end = count_frames
-        scn.frame_end = count_frames
+        return
+    
+    if scn.frame_start != 1:
+        scn.frame_end -= scn.frame_start
+        
+    scn.frame_start = 0
 
-    return import_start, import_end
+
+def get_import_frame_range(scn):
+    """Return the frame range used to import Quill animation."""
+    return 0, scn.frame_end
+
+
+# TODO: etxend to quill timeline.
+# Find the last visible frame to extend the Blender timeline.
+# This is commented out for now since it may result in very long loading times.
+# ticks_per_second = 12600
+# ticks_per_frame = int(ticks_per_second / quill_scene.sequence.framerate)
+# frame_end = quill_utils.find_last_visible_frame(quill_scene.sequence.root_layer, ticks_per_frame)
+# if (frame_end > 0 and frame_end > bpy.context.scene.frame_end):
+#     logging.info("Extending Blender timeline to frame %d.", frame_end)
+#     bpy.context.scene.frame_end = frame_end
 
 

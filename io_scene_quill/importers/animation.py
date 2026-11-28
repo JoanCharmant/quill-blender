@@ -23,7 +23,7 @@ def animate(drawing_to_obj, layer, use_keymesh, parent_obj):
     #--------------------------------------------------------------
     
     scn = bpy.context.scene
-    import_start, import_end = timeline.setup_frame_range(scn)
+    import_start, import_end = timeline.get_import_frame_range(scn)
 
     # Force frame rate to match Quill scene.
     # Normally all layers should have the same framerate.
