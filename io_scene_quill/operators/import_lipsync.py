@@ -40,10 +40,15 @@ class QUILL_OT_import_lipsync(bpy.types.Operator):
     def execute(self, context):
         obj = context.object
 
-        with open(self.filepath, "r", encoding="utf-8-sig") as f:
-            lipsync_data = read_moho_lipsync_data(f)
+        try:
+            with open(self.filepath, "r", encoding="utf-8-sig") as f:
+                lipsync_data = read_moho_lipsync_data(f)
 
-        apply_lipsync(obj, lipsync_data)
+            apply_lipsync(obj, lipsync_data)
+            
+        except (OSError, ValueError) as e:
+            self.report({'ERROR'}, str(e))
+            return {'CANCELLED'}
 
         self.report({'INFO'}, "Lip sync animation imported")
         return {'FINISHED'}
