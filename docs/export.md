@@ -34,7 +34,7 @@ The following object types are supported when exporting Blender scenes:
 | Force field  | ❌ |
 | Collection instance  | ❌ |
 
-¹ Mesh, Curve and Text objects can be converted to Grease Pencil objects using Blender built-in converters and then exported to Quill. For Text only the outline of the characters is converted.
+¹ Mesh, Curve and Text objects can be converted to Grease Pencil objects using Blender built-in converters and then exported to Quill. For Text, only the outline of the characters is converted.
 
 
 ## Empty
@@ -52,15 +52,46 @@ Camera objects are converted to Quill cameras. The field of view should generall
 
 Grease pencil is the Blender feature closest to Quill paint model. The addon tries to convert Grease Pencil objects to Quill paint layers with corresponding data.
 
-The options under GPencil > Data > Strokes are ignored and always match Quill model which corresponds to:
-- Stroke Depth Order: `3D location` (Not `2D layers`)
-- Stroke Thickness: `World space` (Not `Screen space`)
+The option under Data > Settings is ignored and always match Quill model which corresponds to Stroke Depth Order: `3D location` (Not `2D layers`)
 
-Thickness Scale applies a multiplier to all strokes in all layers. This is supported.
+### Grease Pencil Quill export properties
+Each Grease Pencil object has its own export options found in the Object properties (orange square), under the "Quill" header.
+
+![](images/export-gpencil.png)
+
+**Brush type**
+
+The Quill brush type used for all the strokes of that Grease Pencil object.
+
+**Stroke Orientation**
+
+How the strokes are oriented in 3D space. Especially relevant for Quill brush types that have a flat side like Ribbon, Cube and Ellipse.
+
+The options are:
+- Stroke Plane: The strokes are assumed to be drawn on a plane and the orientation of the plane is calculated and used for all the strokes so that the flat side matches the plane. For example you can use this to paint on the floor plane with a ribbon brush.
+- Mesh Surface: The strokes are assumed to be drawn on a mesh surface using Blender's Stroke Placement option "Surface". The orientation of the nearest face of the mesh is used for each stroke so that the flat side matches the face. For example you can use this to paint details on an imported Quill object.
+- Camera Facing: The flat side of the strokes is oriented to face the camera.
+
+
+**Reference Mesh**
+
+If the option "Mesh Surface" is selected for Stroke Orientation, you must select a reference mesh object. The nearest face of this mesh is used to orient the strokes.
+
+**Match Round Caps**
+
+If the Grease Pencil strokes were created with round caps in Blender, the exporter will add extra vertices at each end of the strokes to make them round in Quill and match the Blender visual appearance. 
+
+**Round Cap Resolution**
+
+If Match Round Caps is enabled, this option controls the number of intermediate vertices added per round cap. Higher values produce smoother caps but increase the number of vertices.
+
+**Fill Outline Width**
+
+If the Grease Pencil drawings contains fills, the exporter will create a ribbon stroke of their outline. This option controls the width of the ribbon stroke.
 
 ### Grease Pencil layers
 
-Each Grease Pencil object can contain several layers, with their own transform. To support this the exporter creates a Quill Layer Group and converts each GP layer to a separate Quill paint layer.
+A Grease Pencil object can contain several layers with their own transform. To support this the exporter creates a Quill Layer Group and converts each GP layer to a separate Quill paint layer.
 
 #### Layer level features
 
@@ -75,58 +106,6 @@ Each Grease Pencil object can contain several layers, with their own transform. 
 
 Under Adjustments, Stroke Thickness is supported, it applies an offset to the thickness of all strokes of the layer. Tint color and Tint factor are not supported.
 
-### Grease Pencil material
-
-Each stroke can use a specific [material](https://docs.blender.org/manual/en/latest/grease_pencil/materials/properties.html). This is what controls the visual aspect of the stroke in Blender.
-
-Exporting Grease Pencil objects that don't have any material is not supported. Such objects may be created when converting from other Blender object types like Text for example. You must add a default material prior to exporting.
-
-#### Surface component types
-
-| Feature |Status|
-| ------------- |:---:|
-| Stroke | ⚠️ |
-| Fill | ❌ |
-
-Fills don't exist as such in Quill.
-
-#### Stroke component
-
-| Feature |Status|
-| ------------- |:---:|
-| Line type: Line | ✅ |
-| Line type: Dots | ❌  |
-| Line type: Square | ❌ |
-| Line style: Solid | ✅ |
-| Line style: Texture | ❌ |
-| Base color | ✅ |
-| Hold out | ❌ |
-| Self overlap | ❌ |
-
-The options under Line type and Line style are ignored and forced to Quill model which corresponds to:
-- Line type: `Line`
-- Line style: `Solid`
-
-The final color is a mix between the base color and the vertex color.
-
-### Flat side orientation
-
-You can select the Quill brush type to use for all the strokes converted from Grease Pencil.
-
-For Quill brush types that have a flat side the option `Guess planes` in the exporter dialog is important. If checked (default) the strokes are assumed to have been painted on a plane, the orientation of the plane is calculated and used for all the strokes so that the flat side matches the plane. For example you can use this to paint on the floor plane with a ribbon brush.
-
-This orientation is calculated for each stroke individually so you may use multiple drawing planes in the same Grease Pencil layer.
-
-Disable this option if the Grease Pencil strokes are actually in 3D, for example when using the option `Stroke placement: Surface` that lay the strokes on a mesh in the scene.
-
-### Grease Pencil stroke caps
-
-Stroke caps data is handled differently between Blender and Quill. In Blender the caps type information is a property of the stroke and is only handled at render time. Quill on the other hand doesn't store cap information separately, caps are created with an extra vertex of zero width. This difference is problematic for round tripping.
-
-To emulate Grease Pencil caps the exporter adds extra vertices at each end of the stroke. It only does this if the first vertex doesn't already have a zero width to try to detect round tripping. Note: The importer always configure imported Quill strokes using `Round` cap mode.
-
-Single-point stroke with Round caps will generate a sphere in Quill.
-
 ### Grease Pencil vertex data
 
 | Feature |Status|
@@ -137,8 +116,40 @@ Single-point stroke with Round caps will generate a sphere in Quill.
 
 Grease Pencil doesn't have a concept of "normal" for vertices while Quill uses it to rotate the cross section of the brushes (particularly evident for Ribbon and Cube brushes) and for directional opacity. In Quill this is based on the orientation of the controller.
 
-When exporting without `Guess planes` enabled, the exporter may use the camera as the general direction of the normal. You don't normally need to worry about this but if you don't have a camera in the scene the exporter will use the origin, and for certain strokes that happen to be on a plane crossing the origin this can cause random twisting of the paint strokes when imported back in Blender from Quill after a round-trip. To solve this issue make sure to have a camera in the scene at export time, ideally away from any strokes. This issue is only visible when exporting Grease Pencil and importing back as Mesh.
+### Grease Pencil material
 
+Each stroke can use a specific [material](https://docs.blender.org/manual/en/latest/grease_pencil/materials/properties.html). This is what controls the visual aspect of the stroke in Blender.
+
+Exporting Grease Pencil objects that don't have any material is not supported. Such objects may be created when converting from other Blender object types like Text for example. You must add a default material prior to exporting.
+
+![](images/gp-material-surface.png)
+
+
+#### Stroke component
+
+| Feature |Status|
+| ------------- |:---:|
+| Line type: Line | ✅ |
+| Line type: Dots | ❌ |
+| Line type: Square | ❌ |
+| Line style: Solid | ✅ |
+| Line style: Texture | ❌ |
+| Base color | ✅ |
+| Hold out | ❌ |
+| Self overlap | ❌ |
+
+The final color is a mix between the base color and the vertex color.
+
+#### Fill component
+
+Fills don't exist as such in Quill. The exporter creates a ribbon stroke of the outline of the fill.
+
+
+### Grease Pencil stroke caps
+
+Stroke caps data is handled differently between Blender and Quill. In Blender the caps type information is a property of the stroke and is only handled at render time. Quill on the other hand doesn't store cap information separately, caps are created with an extra vertex of zero width. This difference is problematic for round-tripping.
+
+To emulate Grease Pencil caps the exporter can add extra vertices at each end of the stroke. It only does this if the first vertex doesn't already have a zero width to try to detect round tripping. Note: The importer always configure imported Quill strokes using `Round` cap mode.
 
 ### Grease Pencil frame by frame animation
 
@@ -226,36 +237,23 @@ Similarly certain modifiers of Grease Pencil are acting on vertices like "Noise"
 
 **Object Types**
 
-Types of objects exported: Grease Pencil, Camera, Mesh, Armature, Image. Empties are always exported since they are used for hierarchy. All other object types aren't exported.
+Types of objects exported: Grease Pencil, Camera, Mesh, Armature, Image, Speaker. 
+
+Empties are always exported since they are used for hierarchy. All other object types aren't exported.
+
+Speaker objects are only exported when they come from a Quill scene.
 
 **Limit to**
 
-Behavior when exporting objects.
+Behavior when exporting objects
+
 - Selected Objects: only the selected object(s) are exported.
 - Visible Objects: only the objects visible in the viewport are exported.
 - Non-empty: This is only for Groups (created from blender object type "Empty"). When this option is checked they are only added to the Quill scene if they have children layers. This is useful for example when you only export a certain type of objects like cameras and you don't want to have the rest of the hierarchy coming along.
 
-### Grease Pencil
-
-**Brush Type**
-
-Brush type used for all paint strokes.
-- Cylinder
-- Ellipse
-- Cube
-- Ribbon
-
-**Guess planes**
-
-If enabled it assumes the grease pencil strokes are drawn on their own 2D planes and it guesses their orientation. If disabled the normals point towards the camera.
-
-**Match round caps**
-
-If this is checked and the Grease Pencil strokes were created with round caps the exporter will add a few points to each end of the strokes to make them round in Quill and match the Blender visual appearance. If it is not checked it will only add one point to close the stroke flat. This is independent of the brush type used in the previous option.
-
 ### Mesh Wireframe
 
-Mesh objects are converted to their wireframe representation. These options control the generation of the wireframe paint strokes.
+Mesh objects are converted to their wireframe. These options control the generation of the wireframe paint strokes.
 
 **Width**
 
@@ -276,3 +274,7 @@ Armature objects are converted to rigs.
 **Animation**
 
 If true the animated poses are converted to key frames. Otherwise only the pose of the current frame is exported.
+
+**Interpolation**
+
+If Animation is enabled this sets the interpolation type for key frames in Quill. The options are: Stepped or Linear.
