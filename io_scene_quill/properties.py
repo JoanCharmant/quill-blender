@@ -86,7 +86,7 @@ class OBJECT_PG_quill(bpy.types.PropertyGroup):
 
     gp_fill_outline_width: FloatProperty(
         name="Fill Outline Width",
-        description="Width of the outline for fills.",
+        description="Fills are converted to a ribbon stroke of their outline. This setting defines the width of that stroke.",
         default=0.1,
         min=0.001,
         subtype='DISTANCE',

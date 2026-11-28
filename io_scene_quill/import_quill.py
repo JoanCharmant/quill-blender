@@ -141,9 +141,7 @@ class QuillImporter:
             elif self.config["convert_paint"] == "GPENCIL" or self.config["convert_paint"] == "GREASEPENCIL":
 
                 data = None
-                if bpy.app.version < (4, 3, 0):
-                    data = bpy.data.grease_pencils.new(layer.name)
-                elif bpy.app.version < (5, 0, 0):
+                if bpy.app.version < (5, 0, 0):
                     data = bpy.data.grease_pencils_v3.new(layer.name)
                 else:
                     data = bpy.data.grease_pencils.new(layer.name)

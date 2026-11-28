@@ -22,12 +22,6 @@ def convert(obj, layer):
     # if we set to 2D the strokes will be drawn in the order they were created, ignoring 3D location.
     gpencil_data.stroke_depth_order = '3D'
 
-    if bpy.app.version < (4, 3, 0):
-        # Grease Pencil v2
-        # Stroke thickness space: when using World space the line width seems to be expressed in millimeters.
-        # We’ll lock the line width to 1 meter and use the pressure property to scale it.
-        gpencil_data.stroke_thickness_space = 'WORLDSPACE'
-
     # Put everything on a single GPencil layer.
     gpencil_layer = gpencil_data.layers.new(name=layer.name, set_active=True)
     gpencil_layer.opacity = layer.opacity
@@ -103,54 +97,28 @@ def import_drawing(drawing, gp_frame):
     if drawing.data is None:
         return
 
-    if bpy.app.version < (4, 3, 0):
+    # Grease Pencil v3
+    # Layer > Frame > Drawing > Stroke > Point.
+    
+    gp_drawing = gp_frame.drawing
 
-        # Grease Pencil v2
-        # Layer > Frame > Stroke > Point.
+    for stroke in drawing.data.strokes:
 
-        for stroke in drawing.data.strokes:
+        gp_drawing.add_strokes([len(stroke.vertices)])
+        stroke_index = len(gp_drawing.strokes) - 1
 
-            gp_stroke = gp_frame.strokes.new()
+        gp_stroke = gp_drawing.strokes[stroke_index]
+        gp_stroke.cyclic = False
+        gp_stroke.start_cap = 0 # Round
+        gp_stroke.end_cap = 0
 
-            gp_stroke.display_mode = '3DSPACE'
-            gp_stroke.line_width = 1000
-            gp_stroke.start_cap_mode = 'ROUND'
-            gp_stroke.end_cap_mode = 'ROUND'
+        vertex_index = 0
+        for vertex in stroke.vertices:
 
-            for vertex in stroke.vertices:
-                index = len(gp_stroke.points)
-                gp_stroke.points.add(1)
-                gp_point = gp_stroke.points[index]
+            gp_point = gp_stroke.points[vertex_index]
+            gp_point.position = (vertex.position[0], vertex.position[1], vertex.position[2])
+            gp_point.radius = vertex.width
+            gp_point.opacity = vertex.opacity
+            gp_point.vertex_color = (vertex.color[0], vertex.color[1], vertex.color[2], 1)
 
-                gp_point.co = (vertex.position[0], vertex.position[1], vertex.position[2])
-                gp_point.pressure = vertex.width * 2
-                gp_point.strength = vertex.opacity
-                gp_point.vertex_color = (vertex.color[0], vertex.color[1], vertex.color[2], 1)
-
-    else:
-
-        # Grease Pencil v3
-        # Layer > Frame > Drawing > Stroke > Point.
-
-        gp_drawing = gp_frame.drawing
-
-        for stroke in drawing.data.strokes:
-
-            gp_drawing.add_strokes([len(stroke.vertices)])
-            stroke_index = len(gp_drawing.strokes) - 1
-
-            gp_stroke = gp_drawing.strokes[stroke_index]
-            gp_stroke.cyclic = False
-            gp_stroke.start_cap = 0 # Round
-            gp_stroke.end_cap = 0
-
-            vertex_index = 0
-            for vertex in stroke.vertices:
-
-                gp_point = gp_stroke.points[vertex_index]
-                gp_point.position = (vertex.position[0], vertex.position[1], vertex.position[2])
-                gp_point.radius = vertex.width
-                gp_point.opacity = vertex.opacity
-                gp_point.vertex_color = (vertex.color[0], vertex.color[1], vertex.color[2], 1)
-
-                vertex_index += 1
+            vertex_index += 1

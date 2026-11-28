@@ -79,11 +79,6 @@ def convert(obj, config):
 
     # We only support depth order = "3D" and thickness space = "WORLDSPACE",
     # as that’s what corresponds to Quill model.
-
-    gpencil_stroke_thickness_scale = 1
-    if bpy.app.version < (4, 3, 0):
-        gpencil_stroke_thickness_scale = gpencil_data.pixel_factor
-
     gpencil_layers = gpencil_data.layers
     gpencil_materials = gpencil_data.materials
 
@@ -102,7 +97,7 @@ def convert(obj, config):
         if gpencil_layer.hide:
             continue
         
-        paint_layer = make_paint_layer(gpencil_layer, gpencil_materials, gpencil_stroke_thickness_scale, props, obj, surface_sampler)
+        paint_layer = make_paint_layer(gpencil_layer, gpencil_materials, props, obj, surface_sampler)
         if paint_layer is None:
             continue
         
@@ -111,14 +106,9 @@ def convert(obj, config):
     return group_layer
 
 
-def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, props, gp_obj, surface_sampler):
-
-    gpv3 = bpy.app.version >= (4, 3, 0)
+def make_paint_layer(gpencil_layer, gpencil_materials, props, gp_obj, surface_sampler):
 
     if gpencil_layer.frames == 0:
-        return None
-
-    if not gpv3 and gpencil_layer.is_ruler:
         return None
 
     # Convert Grease pencil to Quill.
@@ -141,14 +131,14 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, props, g
     # https://docs.blender.org/api/current/bpy.types.MaterialGPencilStyle.html
 
     # Create a default paint layer and drawing.
-    paint_layer = quill_utils.create_paint_layer(gpencil_layer.name if gpv3 else gpencil_layer.info)
+    paint_layer = quill_utils.create_paint_layer(gpencil_layer.name)
 
     # Blend (gpencil_layer.blend_mode): Ignore. We only support "Regular".
     # Opacity.
     paint_layer.opacity = gpencil_layer.opacity
 
     # Layer-level transform
-    gp_layer_transform = gpencil_layer.matrix_local if gpv3 else gpencil_layer.matrix_layer
+    gp_layer_transform = gpencil_layer.matrix_local
 
     # A layer may have its own transform, independent of the GP object.
     layer_sampler = None
@@ -161,7 +151,7 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, props, g
 
     # Ajustments > Stroke thickness
     # Thickness change to apply to current strokes, this may be zero or negative.
-    thickness_offset = gpencil_layer.radius_offset if gpv3 else gpencil_layer.line_change
+    thickness_offset = gpencil_layer.radius_offset
 
     # Set all layers to the Blender frame rate.
     paint_layer.implementation.frame_rate = bpy.context.scene.render.fps
@@ -183,14 +173,14 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, props, g
         drawing.data = paint.DrawingData()
         paint_layer.implementation.drawings.append(drawing)
 
-        gp_strokes = gp_frame.drawing.strokes if gpv3 else gp_frame.strokes
+        gp_strokes = gp_frame.drawing.strokes
 
         # Convert all Grease Pencil strokes to Quill ones.
         for gp_stroke in gp_strokes:
 
             # Ignore single-point GPencil strokes using flat cap as they can't really be represented in Quill.
             # For round cap we will generate a perfect sphere.
-            flat_cap = (gp_stroke.start_cap == 1) if gpv3 else (gp_stroke.start_cap_mode == 'FLAT')
+            flat_cap = (gp_stroke.start_cap == 1)
             point_count = len(gp_stroke.points)
             if (point_count == 0) or (point_count == 1 and flat_cap):
                 continue
@@ -211,9 +201,9 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, props, g
 
             stroke = None
             if show_stroke:
-                stroke = make_stroke(gp_stroke, material, thickness_scale, thickness_offset, False, props, layer_sampler)
+                stroke = make_stroke(gp_stroke, material, thickness_offset, False, props, layer_sampler)
             elif show_fill:
-                stroke = make_stroke(gp_stroke, material, thickness_scale, thickness_offset, True, props, layer_sampler)
+                stroke = make_stroke(gp_stroke, material, thickness_offset, True, props, layer_sampler)
             else:
                 continue
 
@@ -263,16 +253,9 @@ def make_paint_layer(gpencil_layer, gpencil_materials, thickness_scale, props, g
     return paint_layer
 
 
-def make_stroke(gp_stroke, material, thickness_scale, thickness_offset, fill_outline, props, surface_sampler):
+def make_stroke(gp_stroke, material, thickness_offset, fill_outline, props, surface_sampler):
 
-    gpv3 = bpy.app.version >= (4, 3, 0)
-
-    # Convert a Grease pencil stroke to a Quill stroke.
-    thickness_factor = 1
-    if not gpv3:
-        stroke_thickness = max(gp_stroke.line_width + thickness_offset, 1)
-        thickness_factor = (stroke_thickness * thickness_scale) / 1000
-
+    """Convert a Grease pencil stroke to a Quill stroke."""
     disable_rotational_opacity = True
 
     # Brush selection.
@@ -287,13 +270,9 @@ def make_stroke(gp_stroke, material, thickness_scale, thickness_offset, fill_out
     if fill_outline:
         brush_type = paint.BrushType.RIBBON
 
-    # Ignore cap modes (ROUND, FLAT).
-    # gpencil_stroke.start_cap_mode, gpencil_stroke.end_cap_mode.
-
     # Line type (material.mode): we only support "Line", not "Dots" or "Square"
     # Line style (material.stroke_style): we only support "Solid", not "Texture".
 
-    # Line color (material.color).
     # Color model: in Grease pencil the final color of the point is a mix between
     # the vertex color and the material color, in Quill there is only one color.
     # We compute the rendered color and bake it in the Quill stroke point.
@@ -301,7 +280,7 @@ def make_stroke(gp_stroke, material, thickness_scale, thickness_offset, fill_out
     # GPencil > Layers > Adjustments > Tint Color + Factor.
     base_color = material.color
 
-    # Export option for the normal orientation.
+    # Per-object settings for the normal orientation.
     normal_orientation_mode = props.gp_stroke_orientation
     if normal_orientation_mode == 'SURFACE' and surface_sampler is None:
         normal_orientation_mode = 'CAMERA'
@@ -311,66 +290,23 @@ def make_stroke(gp_stroke, material, thickness_scale, thickness_offset, fill_out
     camera_position = mathutils.Vector((0, 0, 0))
 
     if normal_orientation_mode == 'PLANE':
-        planar_normal = get_planar_normal(gp_stroke, gpv3, point_count)
+        planar_normal = get_planar_normal(gp_stroke, point_count)
     elif normal_orientation_mode == 'CAMERA':
         camera_position = get_camera_position()
-            
+
     bbox = quill_utils.bbox_empty()
     vertices = []
-    
+
+    # Convert all points in the stroke.
     for i in range(point_count):
-
         gp_point = gp_stroke.points[i]
-        location = gp_point.position if gpv3 else gp_point.co
-        p = transforms.swizzle_yup_location(location)
-
-        if normal_orientation_mode == 'PLANE':
-            normal = planar_normal
-        elif normal_orientation_mode == 'SURFACE':
-            normal = surface_sampler.sample(location)
-        elif normal_orientation_mode == 'CAMERA':
-            normal = (camera_position - p).normalized()
-
-        # If guessing failed, fallback to up.
-        if normal is None:
-            normal = mathutils.Vector((0, 1, 0))
-        
-        tangent = compute_tangent(gp_stroke, i, p)
-
-        # Color and opacity
-        if fill_outline:
-            color = get_color(gp_stroke.fill_color, base_color)
-            opacity = gp_stroke.fill_opacity
-        else:
-            color = get_color(gp_point.vertex_color, base_color)
-            opacity = gp_point.opacity if gpv3 else gp_point.strength
-
-        # Thickness
-        if gpv3:
-            # Failure case:
-            # Creating a file in Blender 4.2 and setting thickness scale at the layer level
-            # (Grease pencil > Data > Strokes > Thickness scale, and data: "pixel_factor").
-            # When opening the file in Blender 4.3, this info is somehow retained and causes strokes
-            # to be thicker or thinner than expected even with regards to the UI (brush circle is wrong).
-            # When exporting we would need to apply that thickness scale as well but it's nowhere to be found.
-            # Consequence: files created in 4.2 and imported in 4.3 and then exported to Quill will have a
-            # wrong thickness if the original file used thickness scale.
-            width = gp_point.radius + thickness_offset
-        else:
-            width = (gp_point.pressure / 2.0) * thickness_factor
-
-        width = max(width, 0.00001)
-        if fill_outline:
-            width = props.gp_fill_outline_width
-
-        vertex = paint.Vertex(p, normal, tangent, color, opacity, width)
+        vertex = make_vertex(gp_stroke, i, gp_point, normal_orientation_mode, planar_normal, surface_sampler, camera_position, fill_outline, base_color, thickness_offset, props)
         vertices.append(vertex)
-        bbox = quill_utils.bbox_add_point(bbox, p)
+        bbox = quill_utils.bbox_add_point(bbox, vertex.position)
 
-    # Add an extra vertex at the start if the stroke is cyclic.
-    # True for rectangle and circle tools and fills.
-    is_cyclic = (gp_stroke.cyclic if gpv3 else gp_stroke.use_cyclic)
-    if is_cyclic:
+    # Add an extra vertex going back to the start if the stroke is cyclic.
+    # True for rectangle and circle tools and for fills.
+    if gp_stroke.cyclic:
         if (vertices[-1].position - vertices[0].position).length_squared > 1e-12:
             first = vertices[0]
             vertex = paint.Vertex(first.position.copy(), first.normal.copy(), first.tangent.copy(), first.color, first.opacity, first.width)
@@ -384,15 +320,55 @@ def make_stroke(gp_stroke, material, thickness_scale, thickness_offset, fill_out
     # - if the user disabled round caps in export settings, also just add zero width endings.
     # - otherwise, for round caps, add a few vertices to rebuild them.
     # This is independent of the export brush type.
-    if (not is_cyclic and not fill_outline and vertices[0].width > 0):
+    round_cap_segments = 5
+    if (not gp_stroke.cyclic and not fill_outline and vertices[0].width > 0):
         caps_type = "FLAT"
-        has_round_caps = (gpv3 and gp_stroke.start_cap == 0) or (not gpv3 and gp_stroke.start_cap_mode == 'ROUND')
+        has_round_caps = gp_stroke.start_cap == 0
         if has_round_caps and props.gp_match_round_caps:
             caps_type = "ROUND"
-        add_caps(vertices, caps_type, bbox)
+        add_caps(vertices, caps_type, round_cap_segments, bbox)
 
     id = 0
     return paint.Stroke(id, bbox, brush_type, disable_rotational_opacity, vertices)
+
+
+def make_vertex(gp_stroke, i, gp_point, normal_orientation_mode, planar_normal, surface_sampler, camera_position, fill_outline, base_color, thickness_offset, props):
+    """Convert a Grease pencil point to a Quill vertex."""
+    
+    gp_position = gp_point.position
+    position = transforms.swizzle_yup_location(gp_position)
+
+    # Normal orientation.
+    if normal_orientation_mode == 'PLANE':
+        normal = planar_normal
+    elif normal_orientation_mode == 'SURFACE':
+        normal = surface_sampler.sample(gp_position)
+    elif normal_orientation_mode == 'CAMERA':
+        normal = (camera_position - position).normalized()
+
+    if normal is None:
+        normal = mathutils.Vector((0, 1, 0))
+
+    # Tangent orientation.
+    tangent = compute_tangent(gp_stroke, i, position)
+
+    # Color and opacity
+    if fill_outline:
+        color = get_color(gp_stroke.fill_color, base_color)
+        opacity = gp_stroke.fill_opacity
+    else:
+        color = get_color(gp_point.vertex_color, base_color)
+        opacity = gp_point.opacity
+
+    # Thickness
+    width = gp_point.radius + thickness_offset
+    width = max(width, 0.00001)
+    if fill_outline:
+        width = props.gp_fill_outline_width
+
+    vertex = paint.Vertex(position, normal, tangent, color, opacity, width)
+
+    return vertex
 
 
 def get_camera_position():
@@ -407,20 +383,20 @@ def get_camera_position():
         return mathutils.Vector((0, 0, 0))
 
 
-def get_planar_normal(gp_stroke, gpv3, point_count):
+def get_planar_normal(gp_stroke, point_count):
     # Guess the drawing plane by looking at 3 points from the stroke.
     # This assumes all the points are on the same plane (we don't fit a plane).
     # If the user has drawn a stroke in 3D space, or imported from Quill, they should not 
     # use that export option.
     planar_normal = mathutils.Vector((0, 1, 0))
     eps = 0.000001
-    start = gp_stroke.points[0].position if gpv3 else gp_stroke.points[0].co
-    end = gp_stroke.points[-1].position if gpv3 else gp_stroke.points[-1].co
+    start = gp_stroke.points[0].position
+    end = gp_stroke.points[-1].position
 
     if point_count >= 3:
         
         mid_idx = point_count // 2
-        mid = gp_stroke.points[mid_idx].position if gpv3 else gp_stroke.points[mid_idx].co
+        mid = gp_stroke.points[mid_idx].position
         
         p = transforms.swizzle_yup_location(start)
         p2 = transforms.swizzle_yup_location(mid)
@@ -480,15 +456,13 @@ def get_arbitrary_normal(v):
 
 def compute_tangent(gp_stroke, i, p):
 
-    gpv3 = bpy.app.version >= (4, 3, 0)
-
     # Compute the direction of the stroke at point i.
     epsilon = 0.0000001
 
     # First valid forward difference.
     forward = mathutils.Vector((0, 0, 0))
     for j in range(i + 1, len(gp_stroke.points)):
-        location = gp_stroke.points[j].position if gpv3 else gp_stroke.points[j].co
+        location = gp_stroke.points[j].position
         p2 = transforms.swizzle_yup_location(location)
         delta = p2 - p
         if delta.length >= epsilon:
@@ -498,7 +472,7 @@ def compute_tangent(gp_stroke, i, p):
     # First valid backward difference.
     backward = mathutils.Vector((0, 0, 0))
     for j in range(i - 1, -1, -1):
-        location = gp_stroke.points[j].position if gpv3 else gp_stroke.points[j].co
+        location = gp_stroke.points[j].position
         p2 = transforms.swizzle_yup_location(location)
         delta = p - p2
         if delta.length >= epsilon:
@@ -511,8 +485,8 @@ def compute_tangent(gp_stroke, i, p):
         return yaxis.normalized()
 
     # If that's still zero, go for a desperate solution - overal stroke direction + noise.
-    last_location = gp_stroke.points[-1].position if gpv3 else gp_stroke.points[-1].co
-    first_location = gp_stroke.points[0].position if gpv3 else gp_stroke.points[0].co
+    last_location = gp_stroke.points[-1].position
+    first_location = gp_stroke.points[0].position
     last = transforms.swizzle_yup_location(last_location)
     first = transforms.swizzle_yup_location(first_location)
     yaxis = (last - first + mathutils.Vector((0.000001, 0.000002, 0.000003))).normalized()
@@ -528,7 +502,7 @@ def get_color(input_color, base_color):
         input_color[2] * alpha + base_color[2] * beta)
 
 
-def add_caps(vertices, caps_type, bbox):
+def add_caps(vertices, caps_type, round_cap_segments, bbox):
 
     # Create the caps if needed.
     # We assume both start and end caps are the same, it's seemingly impossible to
@@ -538,8 +512,6 @@ def add_caps(vertices, caps_type, bbox):
     # imported from Quill and we don't need to add caps.
     if vertices[0].width == 0:
         return
-
-    round_cap_segments = 5
 
     if caps_type == 'FLAT':
 

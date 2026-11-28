@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "quill"
-version = "1.7.0"
+version = "1.8.0"
 name = "Quill Import/Export"
 tagline = "Import and export Quill VR illustrations and animations"
 maintainer = "Joan Charmant"
@@ -12,7 +12,7 @@ website = "https://github.com/JoanCharmant/quill-blender"
 # # https://docs.blender.org/manual/en/dev/advanced/extensions/tags.html
 tags = ["Import-Export"]
 
-blender_version_min = "4.2.0"
+blender_version_min = "4.3.0"
 #blender_version_max = "5.2.1"
 
 license = [

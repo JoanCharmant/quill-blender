@@ -19,8 +19,6 @@ else:
 from bpy.props import StringProperty, BoolProperty, FloatProperty, IntProperty, EnumProperty
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-gp = 'GPENCIL' if bpy.app.version < (4, 3, 0) else 'GREASEPENCIL'
-
 class ImportQuill(bpy.types.Operator, ImportHelper):
     """Load a Quill scene"""
     bl_idname = "import_scene.quill"
@@ -70,8 +68,9 @@ class ImportQuill(bpy.types.Operator, ImportHelper):
 
     convert_paint: EnumProperty(
         name="Convert to",
-        items=(("MESH", "Mesh", ""),
-            (gp, "Grease Pencil", ""),
+        items=(
+            ("MESH", "Mesh", ""),
+            ("GREASEPENCIL", "Grease Pencil", ""),
             ("CURVE", "Curve", "")),
         description="How paint layers are converted during import",
         default="MESH")
@@ -221,7 +220,7 @@ class ExportQuill(bpy.types.Operator, ExportHelper):
     object_types: EnumProperty(
         name="Object Types",
         options={'ENUM_FLAG'},
-        items=((gp, "Grease Pencil", ""),
+        items=(('GREASEPENCIL', "Grease Pencil", ""),
                ('CAMERA', "Camera", ""),
                ('MESH', "Mesh", ""),
                ('ARMATURE', "Armature", ""),
@@ -229,7 +228,7 @@ class ExportQuill(bpy.types.Operator, ExportHelper):
                ('SPEAKER', "Speaker", ""),
         ),
         description="Which kind of object to export",
-        default={gp, 'CAMERA', 'MESH', 'ARMATURE', 'IMAGE', 'SPEAKER'},
+        default={'GREASEPENCIL', 'CAMERA', 'MESH', 'ARMATURE', 'IMAGE', 'SPEAKER'},
     )
 
     only_selection: BoolProperty(
