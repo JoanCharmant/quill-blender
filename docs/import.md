@@ -282,6 +282,10 @@ Layer level opacity is imported and set in the object color alpha channel. The m
 
 Whether to configure the shading options in the Blender 3D viewport to match Quill as much as possible.
 
+**Import Palette**
+
+Whether to import the Quill palette as a Blender palette.
+
 ### Include
 
 **Layer Types**
@@ -290,7 +294,7 @@ Select which layer types to import. Unchecked layer types are not imported at al
 
 **Limit to**
 
-Visible layers: only import layers that are visible in Quill. Hidden layers are not imported at all.
+Visible layers: only import layers that are visible in Quill. Hidden layers are not imported.
 
 Non empty: only create Blender objects for group layers that contain content, this is evaluated after the layer type and visible filters are applied.
 
@@ -307,7 +311,12 @@ Behavior when importing paint layers
 
 Run Blender Smart UV Project on meshes to generate UVs.
 
+### Animation
 
+Transform Keys: how to import transform key frames
+- Baked
+- Keyframes
+- None
 
 
 
