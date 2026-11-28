@@ -36,7 +36,7 @@ class ImportQuill(bpy.types.Operator, ImportHelper):
 
     import_palette: BoolProperty(
             name="Import Palette",
-            description="Import the color palette from the Quill scene",
+            description="Import the color palette from the Quill state",
             default=True,
         )
 
@@ -76,24 +76,32 @@ class ImportQuill(bpy.types.Operator, ImportHelper):
         default="MESH")
 
     smart_project: BoolProperty(
-            name="Smart UV Project",
-            description="Creates UVs on meshes by running Smart UV Project at the drawing level",
-            default=False,
-            )
+        name="Smart UV Project",
+        description="Creates UVs on meshes by running Smart UV Project at the drawing level",
+        default=False,
+        )
 
     extra_attributes: BoolProperty(
-            name="Extra attributes",
-            description="Create attributes for Quill stroke data",
-            default=False,
-            )
+        name="Extra attributes",
+        description="Create attributes for Quill stroke data",
+        default=False,
+        )
 
     transform_keys: EnumProperty(
         name="Transform Keys",
-        items=(("KEYFRAMES", "Keyframes", "Import Quill transform key frames as editable Blender key frames. Loops of parent sequences use a Cycles modifier, layers under clips or offsets are baked"),
-               ("BAKE", "Bake", "Sample the Quill transform animation on every frame of the Blender timeline. Follows looping, clips and offsets of parent sequences"),
-               ("NONE", "None", "Ignore transform key frames, only import the base transform")),
-        description="How layer transform key frames are imported",
-        default="KEYFRAMES")
+        items=(
+            ("BAKE", "Baked",
+            "Sample transforms at every frame for more accurate animation, "
+            "including nonzero pivots, clips and loops"),
+            ("KEYFRAMES", "Original Keyframes",
+            "Preserve editable Quill transform keys, but interpolation "
+            "around nonzero pivots may be incorrect"),
+            ("NONE", "None",
+            "Ignore transform keyframes and only import the base transform"),
+        ),
+        description="How Quill transform animation is imported",
+        default="BAKE",
+    )
 
     def draw(self, context):
         pass
