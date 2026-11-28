@@ -146,7 +146,7 @@ def make_paint_layer(gpencil_layer, gpencil_materials, props, gp_obj, surface_sa
         layer_to_world = gp_obj.matrix_world @ gp_layer_transform
         layer_sampler = surface_sampler.for_layer(layer_to_world)
 
-    translation, rotation, scale, flip = utils.convert_transform(gp_layer_transform)
+    translation, rotation, scale, flip = transforms.convert_transform(gp_layer_transform)
     paint_layer.transform = sequence.Transform(flip, list(rotation), scale[0], list(translation))
 
     # Ajustments > Stroke thickness
