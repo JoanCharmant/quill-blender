@@ -345,6 +345,10 @@ class QuillImporter:
 
             obj.data = image_data
 
+            # Image empties read opacity from their object color alpha.
+            obj.use_empty_image_alpha = True
+            opacity.setup(layer, [(obj, "color", 3, obj)])
+
             # To get the correct size we need to do some shenanigans.
             # This was found by trial and error with images of various aspect ratio.
             # The correct size is twice the aspect ratio for landscape images,
