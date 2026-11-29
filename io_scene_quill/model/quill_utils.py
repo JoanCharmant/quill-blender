@@ -212,17 +212,17 @@ def write_qbin_data(layer, qbin):
 
     elif layer.type == "Paint":
         for drawing in layer.implementation.drawings:
-            offset = hex(qbin.tell())[2:].upper().zfill(8)
+            offset = f"{qbin.tell():016x}"
             drawing.data_file_offset = offset
             paint.write_drawing_data(drawing.data, qbin)
 
     elif layer.type == "Picture" and layer.implementation.data != None:
-        offset = hex(qbin.tell())[2:].upper().zfill(8)
+        offset = f"{qbin.tell():016x}"
         layer.implementation.data_file_offset = offset
         picture.write_picture_data(layer.implementation.data, qbin)
         
     elif layer.type == "Sound" and layer.implementation.data != None:
-        offset = hex(qbin.tell())[2:].upper().zfill(8)
+        offset = f"{qbin.tell():016x}"
         layer.implementation.data_file_offset = offset
         sound.write_sound_data(layer.implementation.data, qbin)
         
