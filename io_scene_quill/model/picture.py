@@ -64,6 +64,7 @@ def read_picture_data(qbin):
 
     header = qbin.read(_PICTURE_HEADER.size)
     if len(header) != _PICTURE_HEADER.size:
+        _log.warning("Qbin picture: truncated header.")
         return None
 
     (prefix, asset_format, image_type, image_format, extra, width, height, depth) = _PICTURE_HEADER.unpack(header)
@@ -78,9 +79,11 @@ def read_picture_data(qbin):
     # Note: even when we import a JPG image in Quill the asset format is PNG and 
     # the file stores uncompressed bytes.
     if (asset_format != AssetFormat.PNG.value):
+        _log.warning("Qbin picture: unsupported asset format %d", asset_format)
         return None
     
     if (image_type != ImageType.TYPE_2D.value):
+        _log.warning("Qbin picture: unsupported image type %d", image_type)
         return None
 
     if image_format == ImageFormat.FORMAT_I_RGB.value:
@@ -89,6 +92,7 @@ def read_picture_data(qbin):
         channels = 4
     else:
         # Unsupported pixel format.
+        _log.warning("Qbin picture: unsupported image format %d", image_format)
         return None
 
     if (not 1 <= width <= MAX_IMAGE_DIMENSION or 

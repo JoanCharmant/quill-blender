@@ -362,7 +362,10 @@ class ViewpointLayerImplementation:
         result["AllowTranslationY"] = from_union([from_bool, from_none], self.allow_translation_y)
         result["AllowTranslationZ"] = from_union([from_bool, from_none], self.allow_translation_z)
         result["Color"] = from_union([lambda x: from_list(to_float, x), from_none], self.color)
-        result["DataFileOffset"] = from_union([from_str, from_none], self.data_file_offset)
+        
+        if self.data_file_offset is not None:
+            result["DataFileOffset"] = from_str(self.data_file_offset)
+        
         result["Exporting"] = from_union([from_bool, from_none], self.exporting)
         result["ShowingVolume"] = from_union([from_bool, from_none], self.showing_volume)
         result["Sphere"] = from_union([lambda x: from_list(to_float, x), from_none], self.sphere)

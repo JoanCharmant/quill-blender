@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 import struct
@@ -225,12 +226,21 @@ def write_qbin_data(layer, qbin):
         layer.implementation.data_file_offset = offset
         sound.write_sound_data(layer.implementation.data, qbin)
         
-    elif layer.type == "Viewpoint" and layer.implementation.data != None:
-        # Thumbnails of viewpoints.
-        offset = hex(qbin.tell())[2:].upper().zfill(8)
-        layer.implementation.data_file_offset = offset
-        picture.write_picture_data(layer.implementation.data, qbin)
+    elif layer.type == "Viewpoint":
+        
+        implementation = layer.implementation
+    
+        if implementation.data is not None:
+            # Write the viewpoint thumbnail.
+            implementation.data_file_offset = f"{qbin.tell():016x}"
+            picture.write_picture_data(implementation.data, qbin)
 
+        else:
+            # No valid thumbnail data.
+            if implementation.data_file_offset is not None:
+                logging.warning("Discarding unsupported thumbnail for viewpoint: %s", layer.name)
+
+            implementation.data_file_offset = None
 
 def write_json(json_obj, folder_path, file_name):
     encoded = json.dumps(json_obj, indent=4, separators=(',', ': '))
