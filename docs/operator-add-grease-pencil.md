@@ -44,3 +44,11 @@ The exporter on the other hand will only consider the mesh referenced in the Qui
 Frame by frame animation is not supported at this point. 
 
 For key frame animation, if the mesh is in a group that moves with transform keys it should work. The Grease Pencil object will be created next to it and will inherit the motion.
+
+
+## Export
+
+Once you are done drawing you can export the scene as usual. The Grease Pencil strokes will be converted to Quill strokes and oriented according to the underlying mesh surface.
+
+You could either export just the Grease Pencil object and import it into the original or export the whole scene with the Grease Pencil object included.
+
