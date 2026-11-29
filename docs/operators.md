@@ -6,7 +6,7 @@ Operators are implementing extra features beyond the import and export of Quill 
 
 ![](images/operators-mesh.png)
 
-[Add Grease Pencil](operators-add-grease-pencil.md)
+[Add Grease Pencil](operator-add-grease-pencil.md)
 
-[Import Lip Sync](operators-import-lip-sync.md)
+[Import Lip Sync](operator-import-lip-sync.md)
 
