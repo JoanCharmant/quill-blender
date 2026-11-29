@@ -12,18 +12,38 @@ from ..model import quill_lut
 # Properties
 #-----------------
 
+def update_output_dir(self, context):
+    """Update the output_dir to add a suffix based on the lut name."""
+
+    # `self` here is the instance of QuillLUTProperties that has just been modified.
+    if not self.input_path or not self.lut_path:
+        return
+
+    input_dir = os.path.dirname(
+        bpy.path.abspath(self.input_path)
+    )
+
+    lut_name = os.path.splitext(
+        os.path.basename(self.lut_path)
+    )[0]
+
+    self.output_dir = input_dir + "-" + lut_name
+
+
 class QuillLUTProperties(PropertyGroup):
 
     input_path: StringProperty(
         name="Input Scene",
         description="Quill.json file of the scene to process",
         subtype='FILE_PATH',
+        update=update_output_dir,
     )
 
     lut_path: StringProperty(
         name="LUT File",
         description="Color lookup table (.cube)",
         subtype='FILE_PATH',
+        update=update_output_dir,
     )
 
     output_dir: StringProperty(
@@ -104,7 +124,32 @@ class QUILL_OT_apply_lut(Operator):
 
         return {'FINISHED'}
 
+    def invoke(self, context, event):
+        props = context.window_manager.quill_lut
 
+        output_dir = bpy.path.abspath(props.output_dir)
+
+        # Check whether the output folder already contains a Quill scene.
+        # If any of the Quill scene files exist, ask for confirmation before overwriting.
+        scene_exists = (
+            os.path.exists(os.path.join(output_dir, "Quill.json"))
+            or os.path.exists(os.path.join(output_dir, "Quill.qbin"))
+            or os.path.exists(os.path.join(output_dir, "State.json"))
+        )
+
+        if scene_exists:
+            return context.window_manager.invoke_confirm(
+                self,
+                event,
+                title="Overwrite Quill Scene?",
+                message="The destination already contains a Quill scene.",
+                confirm_text="Overwrite",
+                icon='WARNING',
+            )
+
+        return self.execute(context)
+
+    
 #-----------------
 # Panel
 #-----------------
@@ -130,6 +175,7 @@ class QUILL_PT_apply_lut(Panel):
 
         layout.separator()
 
+        layout.operator_context = 'INVOKE_DEFAULT'
         layout.operator("quill.apply_lut")
 
 classes = (
