@@ -142,14 +142,14 @@ class Keys:
 
     def to_dict(self):
         result = {}
-        if self.offset is not None:
-            result["Offset"] = from_union([lambda x: from_list(lambda x: to_class(Keyframe, x), x), from_none], self.offset)
-        if self.opacity is not None:
-            result["Opacity"] = from_union([lambda x: from_list(lambda x: to_class(Keyframe, x), x), from_none], self.opacity)
-        if self.transform is not None:
-            result["Transform"] = from_union([lambda x: from_list(lambda x: to_class(Keyframe, x), x), from_none], self.transform)
-        if self.visibility is not None:
-            result["Visibility"] = from_union([lambda x: from_list(lambda x: to_class(Keyframe, x), x), from_none], self.visibility)
+        if self.offset:
+            result["Offset"] = from_list(lambda x: to_class(Keyframe, x), self.offset)
+        if self.opacity:
+            result["Opacity"] = from_list(lambda x: to_class(Keyframe, x), self.opacity)
+        if self.transform:
+            result["Transform"] = from_list(lambda x: to_class(Keyframe, x), self.transform)
+        if self.visibility:
+            result["Visibility"] = from_list(lambda x: to_class(Keyframe, x), self.visibility)
         return result
 
     @staticmethod
