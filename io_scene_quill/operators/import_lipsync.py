@@ -30,7 +30,7 @@ class QUILL_OT_import_lipsync(bpy.types.Operator):
             and obj.type == 'MESH'
             and obj.mode == 'OBJECT'
             and hasattr(obj, "keymesh")
-            and len(obj.keymesh.blocks) > 0
+            and len(obj.keymesh.blocks) >= 2
         )
 
     def invoke(self, context, event):
