@@ -2,7 +2,7 @@ import os
 import bpy
 import traceback
 
-from bpy.props import StringProperty, PointerProperty
+from bpy.props import BoolProperty, StringProperty, PointerProperty
 from bpy.types import PropertyGroup, Operator, Panel
 
 from ..model import quill_lut
@@ -31,6 +31,19 @@ class QuillLUTProperties(PropertyGroup):
         description="Destination folder for the processed Quill scene",
         subtype='DIR_PATH',
     )
+
+    include_background: BoolProperty(
+        name="Include Background",
+        description="Apply the LUT to the background color",
+        default=True,
+    )
+
+    include_hidden: BoolProperty(
+        name="Include Hidden Layers",
+        description="Also apply the LUT to hidden layers and groups",
+        default=False,
+    )
+
 
 #------------------
 # Operator
@@ -75,6 +88,8 @@ class QUILL_OT_apply_lut(Operator):
                 input_dir,
                 lut_path,
                 output_dir,
+                props.include_background,
+                props.include_hidden,
             )
 
         except Exception as e:
@@ -110,6 +125,8 @@ class QUILL_PT_apply_lut(Panel):
         col.prop(props, "input_path")
         col.prop(props, "lut_path")
         col.prop(props, "output_dir")
+        col.prop(props, "include_background")
+        col.prop(props, "include_hidden")
 
         layout.separator()
 

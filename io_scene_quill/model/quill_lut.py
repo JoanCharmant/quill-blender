@@ -34,16 +34,15 @@ def apply_lut_color(lut, rgb):
     return rgb
 
 
-def apply_lut_layer(lut, layer):
+def apply_lut_layer(lut, layer, include_hidden):
     '''Recursively visit the scene tree and apply the LUT to all vertex colors.'''
 
-    # Do not apply the LUT to hidden layers.
-    if not layer.visible:
+    if not layer.visible and not include_hidden:
         return
 
     if layer.type == "Group":
         for child in layer.implementation.children:
-            apply_lut_layer(lut, child)
+            apply_lut_layer(lut, child, include_hidden)
 
     elif layer.type == "Paint":
         print(f"Applying LUT to layer {layer.name}")
@@ -57,23 +56,19 @@ def apply_lut_layer(lut, layer):
                     stroke.vertices[i].color = apply_lut_color(lut, stroke.vertices[i].color)
 
 
-def apply_lut_scene(lut, scene):
-
-
-    # TODO: have configuration options to
-    # - apply the LUT to hidden layers
-    # - apply the LUT to the background color
-    # - apply the LUT to the palette
+def apply_lut_scene(lut, scene, include_background, include_hidden):
+    """Apply the LUT to a Quill scene."""
 
     # Apply the LUT to the drawing data.
-    apply_lut_layer(lut, scene.sequence.root_layer)
+    apply_lut_layer(lut, scene.sequence.root_layer, include_hidden)
 
     # Apply the LUT to the background color
-    scene.sequence.background_color = apply_lut_color(lut, scene.sequence.background_color)
+    if include_background:
+        scene.sequence.background_color = apply_lut_color(lut, scene.sequence.background_color)
 
 
-def process_scene(input_dir, lut_path, output_dir):
-    """Apply a LUT to a Quill scene and save the result."""
+def process_scene(input_dir, lut_path, output_dir, include_background, include_hidden):
+    """Apply a LUT to a Quill scene and save the result to a new folder."""
 
     # Figure out the quill project files and bail out if they don't exist.
     input_scene_path = os.path.join(input_dir, "Quill.json")
@@ -104,10 +99,13 @@ def process_scene(input_dir, lut_path, output_dir):
         'SOUND',
     }
 
+    # Load everything, it's only the application of the LUT that is selective.
     scene = quill_utils.import_scene(input_dir, layer_types)
 
     # Apply the LUT.
-    apply_lut_scene(lut, scene)
+    apply_lut_scene(lut, scene, include_background, include_hidden)
+
+    # TODO: include_palette.
 
     # Export the modified scene.
     os.makedirs(output_dir, exist_ok=True)
