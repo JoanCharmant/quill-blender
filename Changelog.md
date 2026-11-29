@@ -18,19 +18,25 @@ Importer
 - Fix: transform keys could be using the wrong frame rate.
 - Fix: animated root layer rotation could be wrong.
 - Fix: animated cameras and viewpoints scale could be wrong.
+- Removed lipsync import system based on file name matching. Use the new operator instead.
 
 Exporter
-- Grease Pencil: Export options are now on each Grease Pencil object instead of the export dialog.
-- Grease Pencil: New option to use the nearest face of a reference mesh to orient the strokes.
-- Grease Pencil: New option to set the resolution of round caps.
-- Grease Pencil: Export the outline of fill objects as a ribbon stroke.
-- Wireframe: Support exporting Keymesh animations.
+
+- Grease Pencil: export options are now on each Grease Pencil object instead of the export dialog.
+- Grease Pencil: new option to use the nearest face of a reference mesh to orient the strokes.
+- Grease Pencil: new option to set the resolution of round caps.
+- Grease Pencil: export the outline of fill objects as a ribbon stroke.
+- Wireframe: support exporting Keymesh animations.
 - Camera: support for sensor fit and sensor width and height.
-- Fix: Grease Pencil round caps geometry was slightly incorrect.
-- Fix: Camera field of view was wrong.
+- Export of Quill.json is now closer to what Quill produces.
+- Fix: grease Pencil round caps geometry was slightly incorrect.
+- Fix: camera field of view was wrong.
+
 
 Operators
+
 - New operator on meshes to create a Grease Pencil object and configure it for surface painting.
+- New operator on meshes to import a Moho .dat lipsync file and apply it to a Keymesh object.
 
 
 ## 1.7.0
