@@ -386,7 +386,7 @@ class CameraLayerImplementation:
 
     def to_dict(self):
         result = {}
-        result["FOV"] = to_float(self.fov)
+        result["FOV"] = round(self.fov)
         return result
 
 
@@ -426,7 +426,7 @@ class PaintLayerImplementation:
     def to_dict(self):
         result = {}
         result["Drawings"] = from_union([lambda x: from_list(lambda x: to_class(Drawing, x), x), from_none], self.drawings)
-        result["Framerate"] = from_union([from_float, from_none], self.framerate)
+        result["Framerate"] = from_union([round, from_none], self.framerate)
         result["Frames"] = from_union([lambda x: from_list(lambda x: from_str((lambda x: str(x))(x)), x), from_none], self.frames)
         result["MaxRepeatCount"] = from_union([from_int, from_none], self.max_repeat_count)
         return result
@@ -708,7 +708,7 @@ class Sequence:
         result["DefaultViewpoint"] = from_union([from_str, from_none], self.default_viewpoint)
         result["ExportEnd"] = from_union([from_int, from_none], self.export_end)
         result["ExportStart"] = from_union([from_int, from_none], self.export_start)
-        result["Framerate"] = from_union([from_float, from_none], self.framerate)
+        result["Framerate"] = from_union([round, from_none], self.framerate)
         
         if self.gallery is not None:
             result["Gallery"] = to_class(Gallery, self.gallery)
