@@ -192,10 +192,10 @@ class Animation:
 
     def to_dict(self):
         result = {}
-        result["Duration"] = from_int(int(self.duration))
+        result["Duration"] = str(int(self.duration))
         result["Timeline"] = from_bool(self.timeline)
-        result["StartOffset"] = from_union([from_none, from_int], self.start_offset)
-        result["MaxRepeatCount"] = from_int(int(self.max_repeat_count))
+        result["StartOffset"] = str(int(self.start_offset)) if self.start_offset is not None else "0"
+        result["MaxRepeatCount"] = str(int(self.max_repeat_count))
         result["Keys"] = to_class(Keys, self.keys)
         return result
 
