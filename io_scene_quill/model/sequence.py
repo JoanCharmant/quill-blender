@@ -709,8 +709,13 @@ class Sequence:
         result["ExportEnd"] = from_union([from_int, from_none], self.export_end)
         result["ExportStart"] = from_union([from_int, from_none], self.export_start)
         result["Framerate"] = from_union([from_float, from_none], self.framerate)
-        result["Gallery"] = from_union([lambda x: to_class(Gallery, x), from_none], self.gallery)
-        result["Metadata"] = from_union([lambda x: to_class(Metadata, x), from_none], self.metadata)
+        
+        if self.gallery is not None:
+            result["Gallery"] = to_class(Gallery, self.gallery)
+
+        if self.metadata is not None:
+            result["Metadata"] = to_class(Metadata, self.metadata)
+    
         result["RootLayer"] = to_class(Layer, self.root_layer)
         return result
 
@@ -722,8 +727,8 @@ class Sequence:
         export_end = 126000
         export_start = 0
         framerate = 24.0
-        gallery = Gallery.from_default()
-        metadata = Metadata.from_default()
+        gallery = None
+        metadata = None
 
         return Sequence(background_color, camera_resolution, default_viewpoint, export_end, export_start, framerate, gallery, metadata, root_layer)
 
