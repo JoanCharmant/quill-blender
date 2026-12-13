@@ -33,16 +33,16 @@ class QuillImporter:
         # Import the Quill scene to memory, including scene graph and drawing data.
         quill_scene = quill_utils.import_scene(self.path, self.config["layer_types"], self.config["only_visible"], self.config["only_non_empty"])
 
-        
+
         root_layer = quill_scene.sequence.root_layer
         self.total_layers = self.count_layers(root_layer)
-        self.imported_layers = 0        
+        self.imported_layers = 0
         bpy.context.window_manager.progress_update(PROGRESS_FILE_LOADED)
 
         # Deselect everything.
         for obj in bpy.context.view_layer.objects:
             obj.select_set(False)
-        
+
         # Set the Blender frame rate and frame range before importing layers.
         scn = bpy.context.scene
         framerate = quill_scene.sequence.framerate
@@ -58,7 +58,7 @@ class QuillImporter:
             self.material = materials.create_principled("vertex.colors")
 
         # Import/convert layers to Blender objects.
-        
+
         self.import_layer(root_layer, 0)
 
         bpy.context.window_manager.progress_update(PROGRESS_LAYERS_IMPORTED)
@@ -79,13 +79,12 @@ class QuillImporter:
         """Count the number of layers in the Quill scene (recursive)."""
         count = 1
 
-        # Don't count children of model layers.
-        if layer.type == "Group" and not layer.is_model_top_layer:
+        if layer.type == "Group":
             for child in layer.implementation.children:
                 count += self.count_layers(child)
 
         return count
-    
+
     def import_layer(self, layer, offset, parent_layer=None, parent_obj=None, layer_path=""):
 
         # Report progress.
@@ -93,30 +92,19 @@ class QuillImporter:
         self.imported_layers += 1
         progress = (
             PROGRESS_FILE_LOADED
-            + (PROGRESS_LAYERS_IMPORTED - PROGRESS_FILE_LOADED) 
+            + (PROGRESS_LAYERS_IMPORTED - PROGRESS_FILE_LOADED)
             * (self.imported_layers / self.total_layers)
         )
-        
+
         bpy.context.window_manager.progress_update(progress)
 
         # Import the layer based on its type.
         if layer.type == "Group":
 
-            if layer.is_model_top_layer:
-                # Special case for Model layers with multiple meshes (FBX).
-                # The group itself doesn't have the path of the file but each 
-                # children layer should have it.
-                if layer.implementation.children and len(layer.implementation.children) > 0:
-                    # Get the file path from the first child.
-                    model_file_path = layer.implementation.children[0].implementation.import_file_path
-                    self.import_model_layer_group(layer, model_file_path, offset, parent_obj, layer_path)
-                else:
-                    logging.warning("Model layer has no children: %s", layer.name)
-                    self.import_model_layer_fallback(layer, offset, parent_obj, layer_path)
-                    
-                return
-
             # Group layers are converted to empty objects.
+            # Note: no special case for Groups created from importing a multi-mesh FBX.
+            # These groups can be further modified and the meshes removed/replaced,
+            # in the end there is nothing differentiating them from normal groups.
             obj = bpy.data.objects.new(layer.name, None)
             self.setup_obj(obj, layer, parent_obj, layer_path)
 
@@ -297,57 +285,7 @@ class QuillImporter:
             opacity.setup(layer, targets)
 
         elif layer.type == "Model":
-
-            # This is for handling Quill model layers that are imported from OBJ or 
-            # from FBX with the option "Single Layer" checked in the importer dialog.
-            # In this case the model is imported as a single layer with "IsModelTopLayer" : true property.
-            # The other case is for FBX files with multiple meshes, these are imported as a group layer,
-            # and are handled in the import_model_layer_group() function.
-            
-            # As for other asset types we have both the original file and the QBIN data to work with.
-            # We give priority to the original file.
-            # Note: Quill importer only supports FBX and OBJ files.
-            file_path = layer.implementation.import_file_path
-
-            if file_path and os.path.isfile(file_path):
-                ext = os.path.splitext(file_path)[1].lower()
-    
-                if ext == ".fbx":
-                    bpy.ops.import_scene.fbx(filepath=file_path)
-                    
-                    # It's possible that the FBX file contains multiple meshes but was imported 
-                    # in Quill as a single layer.
-                    # In that case we revert to importing as a group.
-                    if len(bpy.context.selected_objects) > 1:
-                        logging.warning("FBX file contains multiple meshes but was imported as a single layer: %s", file_path)
-                        self.import_model_layer_group(layer, file_path, offset, parent_obj, layer_path)
-                        return
-                    else:
-                        obj = bpy.context.selected_objects[0]
-                        self.setup_obj(obj, layer, parent_obj, layer_path)
-                        self.setup_animation(obj, layer, offset)
-                        opacity.setup(layer, [(obj, "color", 3, obj)])
-                        return
-                    
-                elif ext == ".obj":
-
-                    # Import an OBJ file as a single mesh.
-                    bpy.ops.wm.obj_import(filepath=file_path)
-                    
-                    obj = bpy.context.selected_objects[0]
-                    self.setup_obj(obj, layer, parent_obj, layer_path)
-                    self.setup_animation(obj, layer, offset)
-                    opacity.setup(layer, [(obj, "color", 3, obj)])
-                    return
-                else:
-                    logging.warning("Unsupported model file format: %s", ext)
-                    self.import_model_layer_fallback(layer, offset, parent_obj, layer_path)
-                    return
-                    
-            
-            # TODO: handle model data in Qbin if the original file is not available.
-            logging.warning("Model file not found: %s", file_path)
-            self.import_model_layer_fallback(layer, offset, parent_obj, layer_path)
+            self.import_model_layer(layer, offset, parent_obj, layer_path)
 
         elif layer.type == "Picture":
 
@@ -428,15 +366,15 @@ class QuillImporter:
             mode=self.config["transform_keys"],
             do_scale=do_scale,
             correction=correction)
-        
+
         return animated
 
     def configure_viewport_shading(self, quill_scene):
         """Configure 3D viewport solid shading to match Quill."""
-        
+
         if not self.config["configure_shading"]:
             return
-        
+
         # Solid shading
         for area in bpy.context.screen.areas:
             if area.type == 'VIEW_3D':
@@ -466,69 +404,165 @@ class QuillImporter:
 
         return palette
 
+    def import_model_layer(self, layer, offset, parent_obj, layer_path):
 
-    def import_model_layer_fallback(self, layer, offset, parent_obj, layer_path):
+        #------------------------------------------------------------------
+        # What the Quill importer allows:
+        # - Import FBX or OBJ single mesh as a Model layer.
+        # - Import FBX scene as a single, merged Model layer.
+        # - Import FBX scene as many Model layers in a Group.
+        # - Delete sub-meshes in the imported FBX hierarchy.
+        # - Add other layer types inside the Group.
+        # - Move a sub-mesh out of the Group.
+        #
+        # The Group representing the imported FBX scene has the "is_model_top_layer" flag set to True,
+        # but it's really a normal group from Quill point of view.
+        #
+        # As for other asset types we have both the original file and the QBIN data to work with.
+        #------------------------------------------------------------------
 
-        # Fallback function when importing a model layer fails.
-        
-        obj = bpy.data.objects.new(layer.name, None)
-        obj.empty_display_type = 'CUBE'
-        self.setup_obj(obj, layer, parent_obj, layer_path)
-        self.setup_animation(obj, layer, offset)
+        file_path = layer.implementation.import_file_path
 
-    def import_model_layer_group(self, layer, model_file_path, offset, parent_obj, layer_path):
-
-        # Import a group layer that is the root of a multi-mesh model.
-        # We also come here for multi-mesh FBX files that were imported as a single layer in Quill,
-        # so the `layer` variable can be either a group or a model layer.
-        
-        if not os.path.isfile(model_file_path):
-            logging.warning("Model file not found: %s", model_file_path)
+        # TODO: handle model data in Qbin if the original file is not available.
+        if not file_path or not os.path.isfile(file_path):
+            logging.warning("Model file not found: %s", file_path)
             self.import_model_layer_fallback(layer, offset, parent_obj, layer_path)
             return
-        
-        # Quill model importer only supports FBX and OBJ files, and only FBX can have multiple meshes.
-        ext = os.path.splitext(model_file_path)[1].lower()
-        if ext != ".fbx":
+
+        ext = os.path.splitext(file_path)[1].lower()
+
+        if ext not in (".fbx", ".obj"):
             logging.warning("Unsupported model file format: %s", ext)
             self.import_model_layer_fallback(layer, offset, parent_obj, layer_path)
             return
 
-        # Import the FBX file to Blender.
-        # This will import it in the collection and select all the sub-objects.
-        # Note that the import scale from the Quill importer dialog is simply stored as 
-        # a scale factor in the transform of the top layer, so we don't need to set it here.
-        bpy.ops.import_scene.fbx(filepath=model_file_path)
+        # Remember the current objects in the Blender scene so we can later identify
+        # the newly imported ones after loading the file.
+        existing_objects = set(bpy.data.objects)
 
-        # The Quill importer doesn't support armatures or animations, and the user can also
-        # manually delete sub-meshes inside Quill after import.
-        # Find the mapping between the imported objects and the Quill layers, based on names.
-        mapping = {}
-        for obj in bpy.context.selected_objects:
-            if obj.type == 'MESH':
-                for child in layer.implementation.children:
-                    if child.name == obj.name:
-                        mapping[child] = obj
-                        break
+        # Load the file based on its extension.
+        if ext == ".fbx":
 
-        # Remove anything that doesn't have a corresponding Quill layer.
-        for obj in bpy.context.selected_objects:
-            if obj not in mapping.values():
-                logging.warning("Imported object %s has no corresponding Quill layer, removing it.", obj.name)
+            # Try to preserve the original FBX asset space.
+            # Quill already accounts for the unit conversion in the Model layer transform,
+            # and the coordinate system rotation is handled by the root object.
+            # For now, assume FBX files use centimeters and Blender uses its default scene units.
+            #
+            # There are two FBX importers in Blender.
+            # The old one can fail on some files, including files exported by recent Blender, so we prefer the new one.
+            # But the new one doesn't expose the manual orientation option that we use to counter the automatic orientation.
+
+            if bpy.app.version >= (4, 5, 0):
+                # New operator, only cancel scale, orientation is handled by `correction` variable below.
+                bpy.ops.wm.fbx_import(
+                    filepath=file_path,
+                    global_scale=100.0,
+                    use_anim=False
+                )
+            else:
+                # Old operator, cancel both scale and orientation here.
+                bpy.ops.import_scene.fbx(
+                    filepath=file_path,
+                    global_scale=100.0,
+                    use_manual_orientation=True,
+                    axis_forward='Y',
+                    axis_up='Z',
+                    use_anim=False)
+
+        elif ext == ".obj":
+            bpy.ops.wm.obj_import(filepath=file_path)
+
+        # Identify the objects created by the import operation.
+        imported_objects = [
+            obj for obj in bpy.data.objects
+            if obj not in existing_objects
+        ]
+
+        # We will now delete the objects that don't have a counterpart in the Quill layer.
+        meshes = [
+            obj for obj in imported_objects
+            if obj.type == 'MESH'
+        ]
+
+        # A Model layer that is not marked as a top layer is an individual sub-mesh of the original FBX file.
+        if ext == ".fbx" and not layer.is_model_top_layer:
+
+            matching_mesh = None
+
+            # Possible problem: Blender will rename imported meshes in case
+            # of naming conflict (ex: Sphere.001).
+            for obj in meshes:
+                if obj.name == layer.name:
+                    matching_mesh = obj
+                    break
+
+            if matching_mesh is not None:
+                meshes = [matching_mesh]
+            else:
+                meshes = []
+                logging.warning("Mesh %s not found in model file: %s", layer.name, file_path)
+
+        # Prepare 90° correction to counter Blender's FBX import automatic orientation change.
+        correction = mathutils.Matrix.Identity(4)
+        if ext == ".fbx" and bpy.app.version >= (4, 5, 0):
+            correction = mathutils.Matrix.Rotation(radians(-90.0), 4, 'X')
+
+        # Remember the imported world transforms before removing
+        # any intermediate objects created by the asset importer.
+        # An FBX file can contain its own hierarchy of objects, with intermediate transformations.
+        # We keep the two following loops separate in case the FBX has mesh parented to other meshes.
+        mesh_transforms = {}
+        for obj in meshes:
+            mesh_transforms[obj] = correction @ obj.matrix_world.copy()
+
+        for obj in meshes:
+            obj.parent = None
+            obj.matrix_parent_inverse.identity()
+
+        # Remove objects that are not part of this Quill Model layer.
+        for obj in imported_objects:
+            if obj not in meshes:
                 bpy.data.objects.remove(obj, do_unlink=True)
-        
-        # Create the group object that will be the parent of all the imported meshes.
-        group_obj = bpy.data.objects.new(layer.name, None)
-        self.setup_obj(group_obj, layer, parent_obj, layer_path)
-        self.setup_animation(group_obj, layer, offset)
-        
-        # Set up the imported meshes and their animation.
-        for child_layer, obj in mapping.items():
-            self.setup_obj(obj, child_layer, group_obj, layer_path + "/" + layer.name)
-            self.setup_animation(obj, child_layer, offset)
-            opacity.setup(child_layer, [(obj, "color", 3, obj)])
 
-        return
+        # Bail out if we have removed everything.
+        if not meshes:
+            self.import_model_layer_fallback(layer, offset, parent_obj, layer_path)
+            return
+
+        if len(meshes) == 1:
+            # Exactly one mesh.
+            # This is when a single-mesh file was imported to its own Quill layer,
+            # or this is one mesh among multiple meshes in the file, imported as
+            # separate Model layers inside a group in Quill.
+            obj = meshes[0]
+            self.setup_obj(obj, layer, parent_obj, layer_path)
+            self.setup_animation(obj, layer, offset)
+            opacity.setup(layer, [(obj, "color", 3, obj)])
+
+        else:
+            # Multiple meshes in the file but merged into a single Quill Model layer.
+            # Represent the layer with an Empty containing the meshes.
+            group_obj = bpy.data.objects.new(layer.name, None)
+            self.setup_obj(group_obj, layer, parent_obj, layer_path)
+            bpy.context.view_layer.update()
+
+            self.setup_animation(group_obj, layer, offset)
+
+            for obj in meshes:
+                obj.parent = group_obj
+                obj.matrix_local = mesh_transforms[obj]
+
+            opacity.setup(layer, [(obj, "color", 3, obj) for obj in meshes])
+
+
+    def import_model_layer_fallback(self, layer, offset, parent_obj, layer_path):
+
+        # Fallback function when importing a model layer has failed.
+
+        obj = bpy.data.objects.new(layer.name, None)
+        obj.empty_display_type = 'CUBE'
+        self.setup_obj(obj, layer, parent_obj, layer_path)
+        self.setup_animation(obj, layer, offset)
 
 
 def load(operator, filepath="", **kwargs):
@@ -541,9 +575,9 @@ def load(operator, filepath="", **kwargs):
 
         with QuillImporter(filepath, kwargs, operator) as importer:
             importer.import_scene()
-            
+
         wm.progress_update(100)
-            
+
     except Exception as e:
         operator.report({'ERROR'}, f"Failed to import Quill scene: {str(e)}")
         return {'CANCELLED'}
