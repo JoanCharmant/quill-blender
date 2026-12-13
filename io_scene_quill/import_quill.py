@@ -1,9 +1,14 @@
+from datetime import datetime
 import os
+
 import bpy
 import logging
 import mathutils
 from math import radians
 from time import perf_counter
+
+import cProfile
+import pstats
 
 from .importers import materials, opacity, paint_to_curve, paint_to_gpencil, paint_to_mesh, picture_to_image, sound_to_strip, timeline, transform_animation, transforms
 from .model import quill_utils
@@ -509,9 +514,26 @@ def load(operator, filepath="", **kwargs):
     perfs.reset_timings()
     start = perf_counter()
 
+    profiler = cProfile.Profile()
+    
     with QuillImporter(filepath, kwargs, operator) as importer:
         try:
+            #with profiler:
             importer.import_scene()
+
+            # Create a file name with the current date and time for the profiler stats.
+            # now = datetime.now()
+            # file_name = f"quill_import_profile_{now.strftime('%Y%m%d_%H%M%S')}.prof"
+            # profiler.dump_stats(file_name)
+            
+            # stats = pstats.Stats(profiler)
+            # stats.strip_dirs()
+            # stats.sort_stats('cumulative')
+            # stats.print_stats("paint_to_mesh")
+
+            # stats.sort_stats("tottime")
+            # stats.print_stats(40)
+
         except Exception as e:
             operator.report({'ERROR'}, f"Failed to import Quill scene: {str(e)}")
             return {'CANCELLED'}

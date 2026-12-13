@@ -7,6 +7,7 @@ from ..model.paint import BrushType
 from ..utils.keymesh import keymesh_init, keymesh_import
 from ..utils import perfs
 
+GEOMETRY_EPSILON = 0.0000001
 
 def convert(config, parent_obj, layer, material, use_keymesh):
     """Converts a Quill paint layer to Blender mesh objects and animates it."""
@@ -50,19 +51,11 @@ def convert(config, parent_obj, layer, material, use_keymesh):
             obj.parent = parent_obj
 
         # Load the drawing data into the mesh.
-        # The extra attributes besides rgba are only added if the option is enabled.
         vertices = []
         edges = []
         faces = []
         attributes = {
             "rgba": [],
-            "stroke": [],   # Quill Stroke ID.
-            "brush": [],    # Quill Brush type.
-            "index": [],    # Index of the vertex within the stroke.
-            "p": [],        # Position of the vertex in Quill.
-            "n": [],        # Normal of the vertex in Quill.
-            "t": [],        # Tangent of the vertex in Quill.
-            "w": [],        # Width of the vertex in Quill.
         }
 
         base_vertex = 0
@@ -75,7 +68,7 @@ def convert(config, parent_obj, layer, material, use_keymesh):
             mesh.from_pydata(vertices, edges, faces, shade_flat=False)
 
         with perfs.profile("Attribute assignment"):
-            assign_attributes(config, mesh, attributes)
+            assign_attributes(mesh, attributes)
             mesh.materials.append(material)
 
         # Run Smart UV project on the mesh.
@@ -153,11 +146,28 @@ def convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex):
         for u in range(resolution)
     ]
 
-    # Loop through quill vertices.
-    for i in range(len(stroke.vertices)):
+    # Convert all positions in the stroke to mathutils.Vector.
+    positions = [
+        mathutils.Vector(v.position)
+        for v in stroke.vertices
+    ]
 
-        quill_vertex = stroke.vertices[i]
-        center = mathutils.Vector(quill_vertex.position)
+    # Precompute normalized directions between consecutive points.
+    # None indicates that the segment is too short to be used.
+    directions = []
+    for i in range(len(positions) - 1):
+        delta = positions[i + 1] - positions[i]
+        if delta.length >= GEOMETRY_EPSILON:
+            directions.append(delta.normalized())
+        else:
+            directions.append(None)
+
+    zero = mathutils.Vector((0, 0, 0))
+
+    # Loop through quill vertices in the stroke.
+    for i, quill_vertex in enumerate(stroke.vertices):
+
+        center = positions[i]
         radius = quill_vertex.width
 
         # Cubic brush has a wider cross-section corresponding to the
@@ -165,7 +175,7 @@ def convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex):
         if brush == BrushType.CUBE:
             radius = math.sqrt(2*radius*radius)
 
-        basis = compute_basis(stroke, i, center, quill_vertex.normal)
+        basis = compute_basis(positions, directions, i, quill_vertex.normal, zero)
 
         # Generate the cross section vertices.
         for cos_theta, sin_theta in cross_section:
@@ -203,7 +213,7 @@ def convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex):
     return resolution * len(stroke.vertices)
 
 
-def compute_basis(stroke, i, center, normal):
+def compute_basis(positions, directions, i, normal, zero):
     # Basis to match the stroke rotation along its longitudinal axis.
     # This must reproduce exactly what Quill does as the brushes
     # are not isotropic (ribbon, ellipse, cube).
@@ -211,11 +221,11 @@ def compute_basis(stroke, i, center, normal):
     # This code is adapted from Element::ComputeBasis at
     # https://github.com/Immersive-Foundation/IMM/blob/main/code/libImmImporter/src/document/layerPaint/element.cpp
 
-    yaxis = compute_tangent(stroke, i, center)
-    epsilon = 0.0000001
-
+    yaxis = compute_tangent(positions, directions, i, zero)
+    epsilon = GEOMETRY_EPSILON
     zaxis = mathutils.Vector(normal)
     xaxis = zaxis.cross(yaxis)
+    
     if xaxis.length >= epsilon:
         xaxis = xaxis.normalized()
     elif abs(yaxis.x) < 0.9:
@@ -236,43 +246,49 @@ def compute_basis(stroke, i, center, normal):
     return basis
 
 
-def compute_tangent(stroke, i, point):
+def compute_tangent(positions, directions, i, zero):
 
     # Compute direction of the stroke at a given point.
     # This code is adapted from Element::ComputeTangent at
     # https://github.com/Immersive-Foundation/IMM/blob/main/code/libImmImporter/src/document/layerPaint/element.cpp
 
-    epsilon = 0.0000001
-
+    point = positions[i]
+    
     # Find first valid forward difference.
-    forward = mathutils.Vector((0, 0, 0))
-    for j in range(i + 1, len(stroke.vertices)):
-        delta = mathutils.Vector(stroke.vertices[j].position) - point
-        if delta.length >= epsilon:
-            forward = delta.normalized()
-            break
+    forward = directions[i] if i < len(directions) else zero
+    if forward is None:
+        forward = zero
+        # The adjacent point has already been tested.
+        for j in range(i + 2, len(positions)):
+            delta = positions[j] - point
+            if delta.length >= GEOMETRY_EPSILON:
+                forward = delta.normalized()
+                break
 
     # Find first valid backward difference.
-    backward = mathutils.Vector((0, 0, 0))
-    for j in range(i - 1, -1, -1):
-        delta = point - mathutils.Vector(stroke.vertices[j].position)
-        if delta.length >= epsilon:
-            backward = delta.normalized()
-            break
+    backward = directions[i - 1] if i > 0 else zero
+    if backward is None:
+        backward = zero
+        # The adjacent point has already been tested.
+        for j in range(i - 2, -1, -1):
+            delta = point - positions[j]
+            if delta.length >= GEOMETRY_EPSILON:
+                backward = delta.normalized()
+                break
 
     # Average
     yaxis = forward + backward
-    if yaxis.length >= epsilon:
+    if yaxis.length >= GEOMETRY_EPSILON:
         return yaxis.normalized()
 
     # If that's still zero, go for a desperate solution - overal stroke direction + noise.
-    last = mathutils.Vector(stroke.vertices[-1].position)
-    first = mathutils.Vector(stroke.vertices[0].position)
+    last = positions[-1]
+    first = positions[0]
     yaxis = (last - first + mathutils.Vector((0.000001, 0.000002, 0.000003))).normalized()
     return yaxis
 
 
-def assign_attributes(config, mesh, attributes):
+def assign_attributes(mesh, attributes):
 
     # Go back through all the created polygons and assign attributes.
     # The original Quill vertex data is spread over all the vertices making up the cross section.
