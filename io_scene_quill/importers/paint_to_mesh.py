@@ -2,14 +2,17 @@ import bpy
 import math
 import mathutils
 from .drawing_animation import animate
-from .lipsync import apply_lipsync
 from ..model.paint import BrushType
 from ..utils.keymesh import keymesh_init, keymesh_import
+from ..utils.perfs import profile, timings
 
 
 def convert(config, parent_obj, layer, material, use_keymesh):
     """Converts a Quill paint layer to Blender mesh objects and animates it."""
 
+    # Reset timings
+    timings.clear()
+    
     drawings = layer.implementation.drawings
     if drawings is None or len(drawings) == 0:
         return
@@ -63,29 +66,40 @@ def convert(config, parent_obj, layer, material, use_keymesh):
         }
 
         base_vertex = 0
-        for stroke in drawing.data.strokes:
-            count = convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex)
-            base_vertex += count
+        with profile("Stroke conversion"):
+            for stroke in drawing.data.strokes:
+                count = convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex)
+                base_vertex += count
 
-        mesh.from_pydata(vertices, edges, faces)
-        assign_attributes(config, mesh, attributes)
-        mesh.materials.append(material)
+        with profile("Mesh construction"):
+            mesh.from_pydata(vertices, edges, faces)
+
+        with profile("Attribute assignment"):
+            assign_attributes(config, mesh, attributes)
+            mesh.materials.append(material)
 
         # Run Smart UV project on the mesh.
-        if config["smart_project"]:
-            bpy.ops.object.editmode_toggle()
-            bpy.ops.mesh.select_all(action='SELECT')
-            bpy.ops.uv.smart_project()
-            bpy.ops.object.editmode_toggle()
+        with profile("Smart UV project"):
+            if config["smart_project"]:
+                    bpy.ops.object.editmode_toggle()
+                    bpy.ops.mesh.select_all(action='SELECT')
+                    bpy.ops.uv.smart_project()
+                    bpy.ops.object.editmode_toggle()
 
         index += 1
 
     if use_keymesh:
-        keymesh_init(parent_obj)
-        keymesh_import(parent_obj, drawing_to_obj.values())
-        bpy.context.view_layer.objects.active = parent_obj
+        with profile("Keymesh import"):
+            keymesh_init(parent_obj)
+            keymesh_import(parent_obj, drawing_to_obj.values())
+            bpy.context.view_layer.objects.active = parent_obj
+    
+    with profile("Animation"):
+        animate(drawing_to_obj, layer, use_keymesh, parent_obj)
 
-    animate(drawing_to_obj, layer, use_keymesh, parent_obj)
+    # print timings
+    for name, timing in timings.items():
+        print(f"{name}: {timing:.4f} seconds")
 
 
 def convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex):

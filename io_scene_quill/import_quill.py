@@ -1,4 +1,5 @@
 import os
+from time import perf_counter
 import bpy
 import logging
 import mathutils
@@ -25,9 +26,14 @@ class QuillImporter:
 
     def import_scene(self):
 
+        # Global timing
+        start = perf_counter()
+                
         # Import the Quill scene to memory, including scene graph and drawing data.
         quill_scene = quill_utils.import_scene(self.path, self.config["layer_types"], self.config["only_visible"], self.config["only_non_empty"])
-
+        end = perf_counter()
+        print(f"Imported scene graph and QBin: {end - start:.4f} seconds")
+        
         # Deselect everything.
         for obj in bpy.context.view_layer.objects:
             obj.select_set(False)
@@ -60,6 +66,10 @@ class QuillImporter:
             if quill_state is not None:
                 palette = self.create_quill_palette(quill_state.quill.color_palette)
                 bpy.context.scene.tool_settings.gpencil_paint.palette = palette
+
+        # Global timing
+        end = perf_counter()
+        print(f"Imported scene: {end - start:.4f} seconds")
 
 
     def import_layer(self, layer, offset, parent_layer=None, parent_obj=None, layer_path=""):
