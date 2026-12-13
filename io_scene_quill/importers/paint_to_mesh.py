@@ -145,6 +145,15 @@ def convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex):
 
     sector = 2 * math.pi / resolution
 
+    # Precompute the cross section on the unit circle.
+    cross_section = [
+        (
+            math.cos(u * sector + offset),
+            math.sin(u * sector + offset),
+        )
+        for u in range(resolution)
+    ]
+
     # Loop through quill vertices.
     for i in range(len(stroke.vertices)):
 
@@ -160,34 +169,23 @@ def convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex):
         basis = compute_basis(stroke, i, center, quill_vertex.normal)
 
         # Generate the cross section vertices.
-        for u in range(resolution):
-            # Define the cross section on the XZ plane and then transform it to the drawing space.
-            theta = u * sector + offset
-            x = radius * math.cos(theta)
-            y = 0
-            z = radius * math.sin(theta) * aspect
+        for cos_theta, sin_theta in cross_section:
+            x = radius * cos_theta
+            z = radius * sin_theta * aspect
+            p = basis @ mathutils.Vector((x, 0, z))
+            vertices.append(center + p)
 
-            p = basis @ mathutils.Vector((x, y, z))
-            p = center + p
-            vertices.append(p)
-            color = (quill_vertex.color[0], quill_vertex.color[1], quill_vertex.color[2], 1.0)
+        # Convert the color once.
+        # All vertices in the cross section share the same color.
+        r, g, b = quill_vertex.color
+        rgba = (
+            linear_to_srgb(r),
+            linear_to_srgb(g),
+            linear_to_srgb(b),
+            quill_vertex.opacity,
+        )
 
-            # It appears that Blender assumes the incoming vertex colors are in sRGB instead
-            # of linear, so we apply a conversion here.
-            # TODO: should alpha be converted as well?
-            color_linear = [linear_to_srgb(c) for c in color]
-            color_linear[3] = quill_vertex.opacity
-
-            # Duplicate the Quill vertex data at each vertex of the cross section.
-            # The extra attributes may be used to export back the data to Quill.
-            attributes["rgba"].append(color_linear)
-            # attributes["stroke"].append(stroke.id)
-            # attributes["brush"].append(brush.value)
-            # attributes["index"].append(i)
-            # attributes["p"].append(quill_vertex.position)
-            # attributes["n"].append(quill_vertex.normal)
-            # attributes["t"].append(quill_vertex.tangent)
-            # attributes["w"].append(quill_vertex.width)
+        attributes["rgba"].extend([rgba] * resolution)
 
         # Connect the vertices into quad faces.
         if i == 0:
