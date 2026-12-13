@@ -5,14 +5,13 @@ import numpy as np
 from .drawing_animation import animate
 from ..model.paint import BrushType
 from ..utils.keymesh import keymesh_init, keymesh_import
-from ..utils.perfs import profile, timings
+from ..utils import perfs
 
 
 def convert(config, parent_obj, layer, material, use_keymesh):
     """Converts a Quill paint layer to Blender mesh objects and animates it."""
 
-    # Reset timings
-    timings.clear()
+    perfs.timings.clear()
     
     drawings = layer.implementation.drawings
     if drawings is None or len(drawings) == 0:
@@ -67,20 +66,20 @@ def convert(config, parent_obj, layer, material, use_keymesh):
         }
 
         base_vertex = 0
-        with profile("Stroke conversion"):
+        with perfs.profile("Stroke conversion"):
             for stroke in drawing.data.strokes:
                 count = convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex)
                 base_vertex += count
 
-        with profile("Mesh construction"):
+        with perfs.profile("Mesh construction"):
             mesh.from_pydata(vertices, edges, faces, shade_flat=False)
 
-        with profile("Attribute assignment"):
+        with perfs.profile("Attribute assignment"):
             assign_attributes(config, mesh, attributes)
             mesh.materials.append(material)
 
         # Run Smart UV project on the mesh.
-        with profile("Smart UV project"):
+        with perfs.profile("Smart UV project"):
             if config["smart_project"]:
                     bpy.ops.object.editmode_toggle()
                     bpy.ops.mesh.select_all(action='SELECT')
@@ -90,18 +89,18 @@ def convert(config, parent_obj, layer, material, use_keymesh):
         index += 1
 
     if use_keymesh:
-        with profile("Keymesh import"):
+        with perfs.profile("Keymesh import"):
             keymesh_init(parent_obj)
             keymesh_import(parent_obj, drawing_to_obj.values())
             bpy.context.view_layer.objects.active = parent_obj
     
-    with profile("Animation"):
+    with perfs.profile("Animation"):
         animate(drawing_to_obj, layer, use_keymesh, parent_obj)
 
     # print timings
     # List of layer names to print timings for.
     layer_names_to_print = ["Bed", "Doorwall", "Hall", "Hair", "LSync-BABS-AP--1", "Arms"]
-    for name, timing in timings.items():
+    for name, timing in perfs.timings.items():
         if layer.name in layer_names_to_print:
             print(f"{name}: {timing:.4f} seconds")
 

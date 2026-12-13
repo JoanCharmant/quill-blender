@@ -1,12 +1,13 @@
 import os
-from time import perf_counter
 import bpy
 import logging
 import mathutils
 from math import radians
+from time import perf_counter
 
 from .importers import materials, opacity, paint_to_curve, paint_to_gpencil, paint_to_mesh, picture_to_image, sound_to_strip, timeline, transform_animation, transforms
 from .model import quill_utils
+from .utils import perfs
 
 
 class QuillImporter:
@@ -26,13 +27,9 @@ class QuillImporter:
 
     def import_scene(self):
 
-        # Global timing
-        start = perf_counter()
-                
         # Import the Quill scene to memory, including scene graph and drawing data.
-        quill_scene = quill_utils.import_scene(self.path, self.config["layer_types"], self.config["only_visible"], self.config["only_non_empty"])
-        end = perf_counter()
-        print(f"Imported scene graph and QBin: {end - start:.4f} seconds")
+        with perfs.profile("Import Quill scene"):
+            quill_scene = quill_utils.import_scene(self.path, self.config["layer_types"], self.config["only_visible"], self.config["only_non_empty"])
         
         # Deselect everything.
         for obj in bpy.context.view_layer.objects:
@@ -55,7 +52,9 @@ class QuillImporter:
         # Import/convert layers to Blender objects.
         root_layer = quill_scene.sequence.root_layer
         self.import_layer(root_layer, 0)
-        bpy.context.view_layer.update()
+
+        with perfs.profile("Update view layer"):
+            bpy.context.view_layer.update()
 
         # Configure 3D viewport solid shading to match Quill.
         self.configure_viewport_shading(quill_scene)
@@ -66,10 +65,6 @@ class QuillImporter:
             if quill_state is not None:
                 palette = self.create_quill_palette(quill_state.quill.color_palette)
                 bpy.context.scene.tool_settings.gpencil_paint.palette = palette
-
-        # Global timing
-        end = perf_counter()
-        print(f"Imported scene: {end - start:.4f} seconds")
 
 
     def import_layer(self, layer, offset, parent_layer=None, parent_obj=None, layer_path=""):
@@ -377,6 +372,7 @@ class QuillImporter:
         else:
             logging.warning("Unsupported Quill layer type: %s", layer.type)
 
+    @perfs.profiled("Object setup")
     def setup_obj(self, obj, layer, parent_obj=None, layer_path=""):
         """
         Configure the Blender object representing the Quill layer, common to all layer types.
@@ -395,6 +391,7 @@ class QuillImporter:
         obj.quill.scene_path = self.path
         obj.quill.layer_path = layer_path + "/" + layer.name
 
+    @perfs.profiled("Transform animation")
     def setup_animation(self, obj, layer, offset, do_scale=True, correction=None):
         """Set up the animation for the Blender object representing the Quill layer."""
         animated = transform_animation.setup(
@@ -509,11 +506,16 @@ class QuillImporter:
 
 def load(operator, filepath="", **kwargs):
 
+    perfs.reset_timings()
+    start = perf_counter()
+
     with QuillImporter(filepath, kwargs, operator) as importer:
         try:
             importer.import_scene()
         except Exception as e:
             operator.report({'ERROR'}, f"Failed to import Quill scene: {str(e)}")
             return {'CANCELLED'}
+
+    perfs.print_summary(perf_counter() - start)
 
     return {'FINISHED'}
