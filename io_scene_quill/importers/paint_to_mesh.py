@@ -3,6 +3,7 @@ import math
 import mathutils
 import numpy as np
 from .drawing_animation import animate
+from .brush_geometry import BRUSH_GEOMETRY
 from ..model.paint import BrushType
 from ..utils.keymesh import keymesh_init, keymesh_import
 from ..utils import perfs
@@ -110,42 +111,9 @@ def convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex):
 
     # base_vertex is the index of the next vertex to add,
     # this is used to index vertices from face corners.
-
-    # Brush to mesh conversion parameters
-    # resolution is the number of vertices in the cross section.
-    offset = 0
-    aspect = 1.0
     brush = stroke.brush_type
-    if brush == BrushType.CYLINDER:
-        # Cylinder brush: regular heptagon.
-        resolution = 7
-        face_count = resolution
-    elif brush == BrushType.ELLIPSE:
-        # Ellipse brush: flattened heptagon.
-        resolution = 7
-        face_count = resolution
-        aspect = 0.3
-    elif brush == BrushType.CUBE:
-        # Cube brush: square.
-        resolution = 4
-        offset = - 0.75 * math.pi
-        face_count = resolution
-    else:
-        # Ribbon brush: single face, no wrap around.
-        resolution = 2
-        face_count = 1
-
-    sector = 2 * math.pi / resolution
-
-    # Precompute the cross section on the unit circle.
-    cross_section = [
-        (
-            math.cos(u * sector + offset),
-            math.sin(u * sector + offset),
-        )
-        for u in range(resolution)
-    ]
-
+    resolution, aspect, cross_section, face_template = BRUSH_GEOMETRY[brush]
+   
     # Convert all positions in the stroke to mathutils.Vector.
     positions = [
         mathutils.Vector(v.position)
@@ -184,8 +152,7 @@ def convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex):
             p = basis @ mathutils.Vector((x, 0, z))
             vertices.append(center + p)
 
-        # Convert the color once.
-        # All vertices in the cross section share the same color.
+        # Convert the color.
         r, g, b = quill_vertex.color
         rgba = (
             linear_to_srgb(r),
@@ -194,20 +161,16 @@ def convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex):
             quill_vertex.opacity,
         )
 
+        # All vertices in the cross section share the same color.
         attributes["rgba"].extend([rgba] * resolution)
 
         # Connect the vertices into quad faces.
-        if i == 0:
-            continue
-
-        for u in range(face_count):
-            # Clockwise winding starting bottom left.
-            v0 = (i - 1) * resolution + u
-            v1 = (i - 1) * resolution + (u + 1) % resolution
-            v2 = i * resolution + (u + 1) % resolution
-            v3 = i * resolution + u
-            face = [v0 + base_vertex, v1 + base_vertex, v2 + base_vertex, v3 + base_vertex]
-            faces.append(face)
+        if i > 0:
+            start = base_vertex + (i - 1) * resolution
+            faces.extend([
+                [start + v0, start + v1, start + v2, start + v3]
+                for v0, v1, v2, v3 in face_template
+            ])
 
     # Return the number of vertices generated.
     return resolution * len(stroke.vertices)

@@ -531,9 +531,6 @@ def load(operator, filepath="", **kwargs):
             # stats.sort_stats('cumulative')
             # stats.print_stats("paint_to_mesh")
 
-            # stats.sort_stats("tottime")
-            # stats.print_stats(40)
-
         except Exception as e:
             operator.report({'ERROR'}, f"Failed to import Quill scene: {str(e)}")
             return {'CANCELLED'}
