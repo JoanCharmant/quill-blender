@@ -1,6 +1,7 @@
 import bpy
 import math
 import mathutils
+import numpy as np
 from .drawing_animation import animate
 from ..model.paint import BrushType
 from ..utils.keymesh import keymesh_init, keymesh_import
@@ -72,7 +73,7 @@ def convert(config, parent_obj, layer, material, use_keymesh):
                 base_vertex += count
 
         with profile("Mesh construction"):
-            mesh.from_pydata(vertices, edges, faces)
+            mesh.from_pydata(vertices, edges, faces, shade_flat=False)
 
         with profile("Attribute assignment"):
             assign_attributes(config, mesh, attributes)
@@ -98,8 +99,11 @@ def convert(config, parent_obj, layer, material, use_keymesh):
         animate(drawing_to_obj, layer, use_keymesh, parent_obj)
 
     # print timings
+    # List of layer names to print timings for.
+    layer_names_to_print = ["Bed", "Doorwall", "Hall", "Hair", "LSync-BABS-AP--1", "Arms"]
     for name, timing in timings.items():
-        print(f"{name}: {timing:.4f} seconds")
+        if layer.name in layer_names_to_print:
+            print(f"{name}: {timing:.4f} seconds")
 
 
 def convert_stroke(stroke, vertices, edges, faces, attributes, base_vertex):
@@ -275,34 +279,32 @@ def assign_attributes(config, mesh, attributes):
 
     # Go back through all the created polygons and assign attributes.
     # The original Quill vertex data is spread over all the vertices making up the cross section.
-    # RGBA color is stored in the corner domain, the extra attributes are stored on points directly.
+    
+    # Vertex colors on face corners.
+    rgba = mesh.color_attributes.new(
+        name="rgba",
+        type="BYTE_COLOR",
+        domain="CORNER",
+    )
 
-    # Vertex colors ( + set smooth shading)
-    mesh.color_attributes.new(name="rgba", type="BYTE_COLOR", domain="CORNER")
-    for poly in mesh.polygons:
-        poly.use_smooth = True
-        for vert_i_poly, vert_i_mesh in enumerate(poly.vertices):
-            vert_i_loop = poly.loop_indices[vert_i_poly]
-            mesh.attributes["rgba"].data[vert_i_loop].color_srgb = attributes["rgba"][vert_i_mesh]
+    # Get the vertex index of every mesh corner.
+    indices = np.empty(len(mesh.loops), dtype=np.int32)
+    mesh.loops.foreach_get("vertex_index", indices)
 
-    # Extra attributes
-    # if config["extra_attributes"]:
-    #     mesh.attributes.new(name="q_stroke", type="INT", domain="POINT")
-    #     mesh.attributes.new(name="q_brush", type="INT", domain="POINT")
-    #     mesh.attributes.new(name="q_index", type="INT", domain="POINT")
-    #     mesh.attributes.new(name="q_p", type="FLOAT_VECTOR", domain="POINT")
-    #     mesh.attributes.new(name="q_n", type="FLOAT_VECTOR", domain="POINT")
-    #     mesh.attributes.new(name="q_t", type="FLOAT_VECTOR", domain="POINT")
-    #     mesh.attributes.new(name="q_w", type="FLOAT", domain="POINT")
-    #     for vert in mesh.vertices:
-    #         vert_i = vert.index
-    #         mesh.attributes["q_stroke"].data[vert_i].value = attributes["stroke"][vert_i]
-    #         mesh.attributes["q_brush"].data[vert_i].value = attributes["brush"][vert_i]
-    #         mesh.attributes["q_index"].data[vert_i].value = attributes["index"][vert_i]
-    #         mesh.attributes["q_p"].data[vert_i].vector = attributes["p"][vert_i]
-    #         mesh.attributes["q_n"].data[vert_i].vector = attributes["n"][vert_i]
-    #         mesh.attributes["q_t"].data[vert_i].vector = attributes["t"][vert_i]
-    #         mesh.attributes["q_w"].data[vert_i].value = attributes["w"][vert_i]
+    # Convert the vertex colors to a NumPy array.
+    colors = np.asarray(
+        attributes["rgba"],
+        dtype=np.float32,
+    ).reshape(-1, 4)
+
+    # Map vertex colors to corner colors.
+    corner_colors = colors[indices]
+
+    # Assign all corner colors at once.
+    rgba.data.foreach_set(
+        "color_srgb",
+        corner_colors.ravel(),
+    )
 
 
 def linear_to_srgb(v):
