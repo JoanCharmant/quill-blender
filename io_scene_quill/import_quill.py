@@ -7,6 +7,10 @@ import os
 from .importers import materials, opacity, paint_to_curve, paint_to_gpencil, paint_to_mesh, picture_to_image, sound_to_strip, timeline, transform_animation, transforms
 from .model import quill_utils
 
+# These are arbitrary sections for the progress indicator.
+PROGRESS_FILE_LOADED = 20
+PROGRESS_LAYERS_IMPORTED = 95
+
 class QuillImporter:
 
     def __init__(self, path, kwargs, operator):
@@ -15,6 +19,8 @@ class QuillImporter:
 
         self.material = None
         self.next_empty_channel = -1
+        self.total_layers = 0
+        self.imported_layers = 0
 
     def __enter__(self):
         return self
@@ -26,7 +32,13 @@ class QuillImporter:
 
         # Import the Quill scene to memory, including scene graph and drawing data.
         quill_scene = quill_utils.import_scene(self.path, self.config["layer_types"], self.config["only_visible"], self.config["only_non_empty"])
+
         
+        root_layer = quill_scene.sequence.root_layer
+        self.total_layers = self.count_layers(root_layer)
+        self.imported_layers = 0        
+        bpy.context.window_manager.progress_update(PROGRESS_FILE_LOADED)
+
         # Deselect everything.
         for obj in bpy.context.view_layer.objects:
             obj.select_set(False)
@@ -46,8 +58,10 @@ class QuillImporter:
             self.material = materials.create_principled("vertex.colors")
 
         # Import/convert layers to Blender objects.
-        root_layer = quill_scene.sequence.root_layer
+        
         self.import_layer(root_layer, 0)
+
+        bpy.context.window_manager.progress_update(PROGRESS_LAYERS_IMPORTED)
 
         bpy.context.view_layer.update()
 
@@ -61,11 +75,31 @@ class QuillImporter:
                 palette = self.create_quill_palette(quill_state.quill.color_palette)
                 bpy.context.scene.tool_settings.gpencil_paint.palette = palette
 
+    def count_layers(self, layer):
+        """Count the number of layers in the Quill scene (recursive)."""
+        count = 1
 
+        # Don't count children of model layers.
+        if layer.type == "Group" and not layer.is_model_top_layer:
+            for child in layer.implementation.children:
+                count += self.count_layers(child)
+
+        return count
+    
     def import_layer(self, layer, offset, parent_layer=None, parent_obj=None, layer_path=""):
 
+        # Report progress.
         logging.info("Importing Quill layer: %s (%s).", layer.name, layer.type)
+        self.imported_layers += 1
+        progress = (
+            PROGRESS_FILE_LOADED
+            + (PROGRESS_LAYERS_IMPORTED - PROGRESS_FILE_LOADED) 
+            * (self.imported_layers / self.total_layers)
+        )
+        
+        bpy.context.window_manager.progress_update(progress)
 
+        # Import the layer based on its type.
         if layer.type == "Group":
 
             if layer.is_model_top_layer:
@@ -499,12 +533,22 @@ class QuillImporter:
 
 def load(operator, filepath="", **kwargs):
 
-    with QuillImporter(filepath, kwargs, operator) as importer:
-        try:
-            importer.import_scene()
+    wm = bpy.context.window_manager
+    wm.progress_begin(0, 100)
 
-        except Exception as e:
-            operator.report({'ERROR'}, f"Failed to import Quill scene: {str(e)}")
-            return {'CANCELLED'}
+    try:
+        wm.progress_update(0)
+
+        with QuillImporter(filepath, kwargs, operator) as importer:
+            importer.import_scene()
+            
+        wm.progress_update(100)
+            
+    except Exception as e:
+        operator.report({'ERROR'}, f"Failed to import Quill scene: {str(e)}")
+        return {'CANCELLED'}
+
+    finally:
+        wm.progress_end()
 
     return {'FINISHED'}
