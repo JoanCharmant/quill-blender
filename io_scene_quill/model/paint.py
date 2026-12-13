@@ -57,22 +57,25 @@ def read_stroke(qbin):
     disable_rotational_opacity = struct.unpack("<?", qbin.read(1))[0]
     _ = struct.unpack("<c", qbin.read(1))[0]
     count = struct.unpack("<I", qbin.read(4))[0]
-    vertices = []
-    for _ in range(count):
-        vertices.append(read_vertex(qbin))
 
+    # Read all vertices at once then unpack them into Vertex objects.
+    data = qbin.read(count * 56)
+    if len(data) != count * 56:
+        raise EOFError("Incomplete QBin stroke vertex data")
+
+    vertices = [
+        Vertex(
+            v[0:3],     # position
+            v[3:6],     # normal
+            v[6:9],     # tangent
+            v[9:12],    # color
+            v[12],      # opacity
+            v[13],      # width
+        )
+        for v in struct.iter_unpack("<14f", data)
+    ]
+    
     return Stroke(id, bounding_box, brush_type, disable_rotational_opacity, vertices)
-
-
-def read_vertex(qbin):
-    position = struct.unpack("<fff", qbin.read(4*3))
-    normal = struct.unpack("<fff", qbin.read(4*3))
-    tangent = struct.unpack("<fff", qbin.read(4*3))
-    color = struct.unpack("<fff", qbin.read(4*3))
-    opacity = struct.unpack("<f", qbin.read(4))[0]
-    width = struct.unpack("<f", qbin.read(4))[0]
-
-    return Vertex(position, normal, tangent, color, opacity, width)
 
 
 def write_drawing_data(data, qbin):
