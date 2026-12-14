@@ -1,5 +1,14 @@
 # Changelog
 
+
+## 1.8.1
+
+Importer
+- Added progress indicator on the cursor while importing.
+- Paint layers: improved loading performances.
+- Fix: Model layers and Groups could fail to import correctly.
+- Fix: the frame rate of the scene could be incorrectly modified during model import.
+
 ## 1.8.0
 
 Updated minimum version to Blender 4.3.0.
