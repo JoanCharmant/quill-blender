@@ -8,14 +8,18 @@ It doesn't do the lip sync itself, you should have done the actual synchronizati
 
 The .dat file is a simple text file with a list of (frame index -> mouth shape code) pairs.
 
+You can follow along the steps below with the following example Quill scene and .dat file provided by llazzllo:
+
+[Sync_Test_Mouths.zip](samples/Sync_Test_Mouths.zip)
+
 ## Preparing the Quill scene
 
-- In Quill create a layer for the mouth shapes drawings. 
+- In Quill create a layer for the mouth shapes drawings.
 - The mouth drawings don't have to be located at the origin or anything, put them in location on top of the face.
 - Each mouth shape should be a separate drawing in the layer (key frame).
 - You **MUST** use the following order for the mouth shape drawings, see below for the meaning of each code.
     - "AI", "O", "E", "U", "etc", "L", "WQ", "MBP", "FV", "rest"
-        
+
 Your Quill scene should look like this:
 
 ![](images/operators-lipsync-quill.jpg)
@@ -28,11 +32,11 @@ At this point the timeline has the reference mouth shapes frames imported from Q
 
 ## Using the operator
 
-Go to the object properties panel (orange square) on the Mouth layer and click the "Import Lip Sync" button. 
+Go to the object properties panel (orange square) on the Mouth layer and click the "Import Lip Sync" button.
 
 ![](images/operators-lipsync-blender6.png)
 
-Select the .dat file and click "Import Lip Sync". 
+Select the .dat file and click "Import Lip Sync".
 
 The Keymesh drawings will be animated to match the content of the file.
 
