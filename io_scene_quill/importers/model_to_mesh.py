@@ -68,6 +68,11 @@ class ModelAssetCache:
 
         rotation_correction = mathutils.Matrix.Identity(4)
 
+        # Remember the current scene FPS as the FBX importer may override it.
+        scene = bpy.context.scene
+        fps = scene.render.fps
+        fps_base = scene.render.fps_base
+
         try:
 
             if ext == ".fbx":
@@ -126,9 +131,13 @@ class ModelAssetCache:
             meshes.clear()
 
         finally:
-            # The cache retains the Mesh datablocks so we can delete the
-            # objects created by the load operation.
 
+            # Restore Quill scene FPS.
+            scene.render.fps = fps
+            scene.render.fps_base = fps_base
+
+            # Delete the objects created by the load operation.
+            # The cache retains the Mesh datablocks.
             imported_objects = []
             for obj in bpy.data.objects:
                 if obj not in existing_objects:
