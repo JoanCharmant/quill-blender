@@ -13,13 +13,19 @@ def convert(mesh, config):
     drawing = sequence.Drawing.from_default()
     drawing.data = paint.DrawingData()
 
+    # Retrieve mesh vertex colors, if available.
+    vertex_colors = get_vertex_colors(mesh)
+
     # Produce a paint stroke for each edge.
     # https://docs.blender.org/api/current/bpy.types.Mesh.html
     stroke_id = 0
     for (v1, v2) in mesh.edge_keys:
         p1 = transforms.swizzle_yup_location(mesh.vertices[v1].co)
         p2 = transforms.swizzle_yup_location(mesh.vertices[v2].co)
-        stroke = make_edge_stroke(p1, p2, stroke_id, config)
+        c1 = vertex_colors[v1] if vertex_colors else (0, 0, 0)
+        c2 = vertex_colors[v2] if vertex_colors else (0, 0, 0)
+
+        stroke = make_edge_stroke(p1, p2, c1, c2, stroke_id, config)
         if stroke is None:
             continue
         drawing.data.strokes.append(stroke)
@@ -29,7 +35,7 @@ def convert(mesh, config):
     return drawing
 
 
-def make_edge_stroke(start, end, id, config):
+def make_edge_stroke(start, end, color_start, color_end, id, config):
     # Expects start and end to be in Quill's coordinate system (Y up, Z forward)."""
     brush_type = paint.BrushType.CYLINDER
     disable_rotational_opacity = True
@@ -66,7 +72,15 @@ def make_edge_stroke(start, end, id, config):
 
         # Set the normal to be in the direction of the camera.
         normal = (camera_position - p).normalized()
-        color = (0, 0, 0)
+
+        # Interpolate color along the stroke based on the segment index.
+        t = i / segments
+        color = (
+            color_start[0] + (color_end[0] - color_start[0]) * t,
+            color_start[1] + (color_end[1] - color_start[1]) * t,
+            color_start[2] + (color_end[2] - color_start[2]) * t,
+        )
+
         opacity = 1.0
         width = min_size if (i == 0 or i == segments) else brush_size
         vertex = paint.Vertex(p, normal, tangent, color, opacity, width)
@@ -78,5 +92,34 @@ def make_edge_stroke(start, end, id, config):
     return stroke
 
 
+def get_vertex_colors(mesh):
+    """Return RGB colors per mesh vertex, or None if unavailable."""
+    color_attribute = mesh.color_attributes.active_color
+    if color_attribute is None:
+        return None
 
+    if color_attribute.domain == 'POINT':
+        return [
+            tuple(item.color[:3])
+            for item in color_attribute.data
+        ]
 
+    if color_attribute.domain == 'CORNER':
+        colors = [[0.0, 0.0, 0.0] for _ in mesh.vertices]
+        counts = [0] * len(mesh.vertices)
+
+        for loop in mesh.loops:
+            vertex_index = loop.vertex_index
+            color = color_attribute.data[loop.index].color
+
+            for channel in range(3):
+                colors[vertex_index][channel] += color[channel]
+
+            counts[vertex_index] += 1
+
+        return [
+            tuple(c / count for c in color) if count else (0, 0, 0)
+            for color, count in zip(colors, counts)
+        ]
+
+    return None

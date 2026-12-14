@@ -9,6 +9,9 @@ Importer
 - Fix: Model layers and Groups could fail to import correctly.
 - Fix: the frame rate of the scene could be incorrectly modified during model import.
 
+Exporter:
+- Wireframe: export vertex colors.
+
 ## 1.8.0
 
 Updated minimum version to Blender 4.3.0.
