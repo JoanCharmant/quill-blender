@@ -1,4 +1,5 @@
 import os
+from functools import lru_cache
 
 from . import quill_utils
 from .cube_lut import read_cube
@@ -34,7 +35,7 @@ def apply_lut_color(lut, rgb):
     return rgb
 
 
-def apply_lut_layer(lut, layer, include_hidden):
+def apply_lut_layer(transform_color, layer, include_hidden):
     '''Recursively visit the scene tree and apply the LUT to all vertex colors.'''
 
     if not layer.visible and not include_hidden:
@@ -42,7 +43,7 @@ def apply_lut_layer(lut, layer, include_hidden):
 
     if layer.type == "Group":
         for child in layer.implementation.children:
-            apply_lut_layer(lut, child, include_hidden)
+            apply_lut_layer(transform_color, child, include_hidden)
 
     elif layer.type == "Paint":
         print(f"Applying LUT to layer {layer.name}")
@@ -52,20 +53,32 @@ def apply_lut_layer(lut, layer, include_hidden):
 
         for drawing in drawings:
             for stroke in drawing.data.strokes:
-                for i in range(len(stroke.vertices)):
-                    stroke.vertices[i].color = apply_lut_color(lut, stroke.vertices[i].color)
+                for vertex in stroke.vertices:
+                    vertex.color = transform_color(vertex.color)
+
 
 
 def apply_lut_scene(lut, scene, include_background, include_hidden):
     """Apply the LUT to a Quill scene."""
 
+    # Cached function to apply the LUT to a single color.
+    # Takes a tuple because arguments of a cached function must be hashable.
+    # Returns a tuple as tuples are immutable.
+    # All layers share the same cache.
+    # A fresh cache is created for every scene.
+    @lru_cache(maxsize=65536)
+    def transform_color(rgb):
+        return tuple(apply_lut_color(lut, rgb))
+    
     # Apply the LUT to the drawing data.
-    apply_lut_layer(lut, scene.sequence.root_layer, include_hidden)
+    apply_lut_layer(transform_color, scene.sequence.root_layer, include_hidden)
 
     # Apply the LUT to the background color
     if include_background:
         scene.sequence.background_color = apply_lut_color(lut, scene.sequence.background_color)
 
+    print(transform_color.cache_info())
+    
 
 def process_scene(input_dir, lut_path, output_dir, include_background, include_hidden):
     """Apply a LUT to a Quill scene and save the result to a new folder."""
