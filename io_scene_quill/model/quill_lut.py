@@ -1,0 +1,116 @@
+import os
+
+from . import quill_utils
+from .cube_lut import read_cube
+
+# Functions to apply a LUT to a Quill scene.
+# This file is independent of Blender.
+
+def linear_to_srgb(v):
+    result = v
+    if (v > 0.0031308):
+        result = 1.055 * v ** (1./2.4) - 0.055
+    else:
+        result = 12.92 * v
+
+    return max(0.0, min(1.0, result))
+
+
+def srgb_to_linear(v):
+    result = v
+    if v < 0.04045:
+        result = 0.0 if v < 0.0 else v * (1.0 / 12.92)
+    else:
+        result = pow((v + 0.055) * (1.0 / 1.055), 2.4)
+
+    return max(0.0, min(1.0, result))
+
+
+def apply_lut_color(lut, rgb):
+    '''Apply the LUT to a single RGB color.'''
+    rgb = [linear_to_srgb(c) for c in rgb]
+    rgb = lut.apply(rgb)
+    rgb = [srgb_to_linear(c) for c in rgb]
+    return rgb
+
+
+def apply_lut_layer(lut, layer):
+    '''Recursively visit the scene tree and apply the LUT to all vertex colors.'''
+
+    # Do not apply the LUT to hidden layers.
+    if not layer.visible:
+        return
+
+    if layer.type == "Group":
+        for child in layer.implementation.children:
+            apply_lut_layer(lut, child)
+
+    elif layer.type == "Paint":
+        print(f"Applying LUT to layer {layer.name}")
+        drawings = layer.implementation.drawings
+        if drawings is None or len(drawings) == 0:
+            return
+
+        for drawing in drawings:
+            for stroke in drawing.data.strokes:
+                for i in range(len(stroke.vertices)):
+                    stroke.vertices[i].color = apply_lut_color(lut, stroke.vertices[i].color)
+
+
+def apply_lut_scene(lut, scene):
+
+
+    # TODO: have configuration options to
+    # - apply the LUT to hidden layers
+    # - apply the LUT to the background color
+    # - apply the LUT to the palette
+
+    # Apply the LUT to the drawing data.
+    apply_lut_layer(lut, scene.sequence.root_layer)
+
+    # Apply the LUT to the background color
+    scene.sequence.background_color = apply_lut_color(lut, scene.sequence.background_color)
+
+
+def process_scene(input_dir, lut_path, output_dir):
+    """Apply a LUT to a Quill scene and save the result."""
+
+    # Figure out the quill project files and bail out if they don't exist.
+    input_scene_path = os.path.join(input_dir, "Quill.json")
+    input_qbin_path = os.path.join(input_dir, "Quill.qbin")
+
+    if not os.path.isfile(input_scene_path):
+        raise FileNotFoundError(input_scene_path)
+
+    if not os.path.isfile(input_qbin_path):
+        raise FileNotFoundError(input_qbin_path)
+
+    if os.path.realpath(input_dir) == os.path.realpath(output_dir):
+        raise ValueError(
+            "Input and output folders must be different."
+        )
+
+    # Load the LUT first, this raises an exception if the LUT file is invalid.
+    lut = read_cube(lut_path)
+
+    # Load the Quill scene.
+    # TODO: have a way to completely not touch the scene assets.
+    # The LUT application doesn't modify topology so the assets addresses should remain the same.
+    layer_types = {
+        'PAINT',
+        'VIEWPOINT',
+        'CAMERA',
+        'PICTURE',
+        'SOUND',
+    }
+
+    scene = quill_utils.import_scene(input_dir, layer_types)
+
+    # Apply the LUT.
+    apply_lut_scene(lut, scene)
+
+    # Export the modified scene.
+    os.makedirs(output_dir, exist_ok=True)
+
+    state = quill_utils.create_state()
+    quill_utils.export_scene(output_dir, scene, state)
