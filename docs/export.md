@@ -22,6 +22,7 @@ The following object types are supported when exporting Blender scenes:
 | Metaball  | ❌ |
 | Text  | ❌² |
 | Volume  | ❌ |
+| Point cloud | ❌ |
 | Grease Pencil  | ⚠️ |
 | Armature  | ⚠️ |
 | Lattice  | ❌ |
@@ -34,9 +35,13 @@ The following object types are supported when exporting Blender scenes:
 | Force field  | ❌ |
 | Collection instance  | ❌ |
 
-¹ If a mesh object was imported from Quill, it is exported back as its original Quill strokes.
+¹ If a mesh object was imported from Quill, it is exported back as its original Quill strokes. Otherwise it is exported as brush strokes of its wireframe (not a Model layer).
 
 ² Mesh, Curve and Text objects can be converted to Grease Pencil objects using Blender built-in converters and then exported to Quill. For Text, only the outline of the characters is converted.
+
+### Object relationships
+
+Blender supports parent-child relationships between arbitrary objects. When exporting to Quill only Empty objects become layer groups, preserving the hierarchy of their children. Other relationships like meshes parented to other meshes or meshes parented to armatures are not currently preserved (the children are not exported).
 
 
 ## Empty
@@ -47,11 +52,11 @@ Empty objects with the subtype "Image" are exported to Image layers.
 
 ## Camera
 
-Camera objects are converted to Quill cameras. 
+Camera objects are converted to Quill cameras.
 
 | Feature |Status|
 | ------------- |:---:|
-| Lens type | ⚠️ |
+| Lens type | ⚠️¹ |
 | Field of view | ✅ |
 | Lens unit | ✅ |
 | Shift X, Y | ❌ |
@@ -59,14 +64,12 @@ Camera objects are converted to Quill cameras.
 | Sensor fit | ✅ |
 | Sensor width, height | ✅ |
 
-Only the perspective camera type is supported.
+¹ Only the perspective camera type is supported.
 
 
 ## Grease Pencil
 
-Grease pencil is the Blender feature closest to Quill paint model. The addon tries to convert Grease Pencil objects to Quill paint layers with corresponding data.
-
-The option under Data > Settings is ignored and always match Quill model which corresponds to Stroke Depth Order: `3D location` (Not `2D layers`)
+Grease pencil is the Blender feature closest to Quill painting model. The addon tries to convert Grease Pencil objects to Quill paint layers with corresponding data.
 
 ### Grease Pencil Quill export properties
 Each Grease Pencil object has its own export options found in the Object properties (orange square), under the "Quill" header.
@@ -93,7 +96,7 @@ If the option "Mesh Surface" is selected for Stroke Orientation, you must select
 
 **Match Round Caps**
 
-If the Grease Pencil strokes were created with round caps in Blender, the exporter will add extra vertices at each end of the strokes to make them round in Quill and match the Blender visual appearance. 
+If the Grease Pencil strokes were created with round caps in Blender, the exporter will add extra vertices at each end of the strokes to make them round in Quill and match the Blender visual appearance.
 
 **Round Cap Resolution**
 
@@ -107,18 +110,23 @@ If the Grease Pencil drawings contains fills, the exporter will create a ribbon 
 
 A Grease Pencil object can contain several layers with their own transform. To support this the exporter creates a Quill Layer Group and converts each GP layer to a separate Quill paint layer.
 
-#### Layer level features
+#### Layers
 
 | Feature |Status|
 | ------------- |:---:|
 | Blend mode | ❌ |
 | Opacity | ✅ |
+| Light | ❌ |
 | Masks | ❌ |
 | Transform | ✅ |
-| Adjustments | ⚠️ |
+| Adjustments | ⚠️¹ |
 | Relations | ❌ |
 
-Under Adjustments, Stroke Thickness is supported, it applies an offset to the thickness of all strokes of the layer. Tint color and Tint factor are not supported.
+¹ Under Adjustments, Stroke Thickness is supported, it applies an offset to the thickness of all strokes of the layer. Tint color and Tint factor are not supported.
+
+#### Stroke order
+
+The option Data > Settings > Stroke Depth Order is ignored. Quill corresponds to `3D location`, not `2D layers`.
 
 ### Grease Pencil vertex data
 
@@ -177,10 +185,14 @@ Each Grease Pencil layer can have multiple key frames with independent drawings 
 | Frame hold | ✅ |
 | Empty key frame | ✅ |
 
+### Grease Pencil visual effects
+
+Grease pencil effects (blur, glow, wave distortion, etc.) are not supported.
+
 
 ## Mesh
 
-Meshes that were created in Blender are converted to a wireframe representation. Each edge of each polygon is converted to a paint stroke.
+Meshes that were created in Blender are converted to a wireframe representation. Each edge of each polygon is converted to a paint stroke. Vertex colors are transferred to the corresponding strokes.
 
 Meshes that were imported from Quill are exported back as their original Quill strokes.
 
@@ -251,7 +263,7 @@ Similarly certain modifiers of Grease Pencil are acting on vertices like "Noise"
 
 **Object Types**
 
-Types of objects exported: Grease Pencil, Camera, Mesh, Armature, Image, Speaker. 
+Types of objects exported: Grease Pencil, Camera, Mesh, Armature, Image, Speaker.
 
 Empties are always exported since they are used for hierarchy. All other object types aren't exported.
 
