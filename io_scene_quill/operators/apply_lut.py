@@ -167,6 +167,8 @@ class QUILL_PT_apply_lut(Panel):
         props = context.window_manager.quill_lut
 
         col = layout.column(align=True)
+        col.use_property_split = True
+        col.use_property_decorate = False
         col.prop(props, "input_path")
         col.prop(props, "lut_path")
         col.prop(props, "output_dir")
