@@ -16,12 +16,6 @@ def convert(config, parent_obj, layer, material, use_keymesh):
     if drawings is None or len(drawings) == 0:
         return
 
-    # Mark the parent as a paint layer, for export.
-    # The parent_obj is the main representation of the layer.
-    # For non-keymesh the parent is an empty and the drawings are children mesh objects.
-    # For keymesh the parent is a single mesh object containing all the drawings.
-    parent_obj.quill.paint_layer = True
-
     # Load all drawings into mesh objects.
     # Note: empty frames still have a drawing pointer, just no strokes.
     index = 0

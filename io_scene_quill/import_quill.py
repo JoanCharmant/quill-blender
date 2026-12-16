@@ -374,8 +374,9 @@ class QuillImporter:
         obj.matrix_local = transforms.convert_transform(layer.transform)
 
         # Store a reference to the original Quill project and layer.
-        # This is used during export, to swap back the original Quill data.
+        # This is used during export or reload, to swap back the original Quill data.
         obj.quill.active = True
+        obj.quill.paint_layer = (layer.type == "Paint")
         obj.quill.scene_path = self.path
         obj.quill.layer_path = layer_path + "/" + layer.name
 

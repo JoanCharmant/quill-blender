@@ -567,7 +567,7 @@ class QuillExporter:
             scale *= obj.data.display_size
             transform = sequence.Transform(flip, list(rotation), scale[0], list(translation))
 
-        elif obj.quill.active and obj.quill.paint_layer:
+        elif obj.quill.active and obj.quill.paint_layer and (obj.type == "EMPTY" or obj.type == "MESH"):
             # We want to use any custom transform applied at the layer level in Blender,
             # but at the same time the drawings inside will be coming from the original Quill layer
             # without the modification we normally apply during import (90° rotation around X).
